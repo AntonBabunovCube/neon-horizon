@@ -37,6 +37,7 @@ claude plugin install neon-horizon@neon-horizon --scope user
 - `/neon off session` schaltet es nur in dieser Session aus, `/neon on session` nur hier ein.
 - `/neon pulse` löst den Gelb-Puls von Hand aus.
 - `/neon pulse off` schaltet den automatischen Gelb-Puls ab, `/neon pulse on` wieder ein.
+- `/neon colors off` lässt der App ihre eigenen Farben und behält das Bild, `/neon colors on` färbt sie wieder passend.
 - `/neon status` sagt, was gilt.
 
 ## Was sich bewegt
@@ -57,6 +58,12 @@ Ein Shader spielt über dem Standbild. Hinter der Textspalte ist alles gedämpft
 - Gelb-Puls: sagt Claude „merged", leuchtet die Skyline etwa drei Sekunden gelb auf.
 - Kein Ton.
 
+## Farben der App
+
+Zum Bild gehört eine Palette für die App selbst: Die neutralen Grautöne der Seitenleiste, der Panels und Tabs werden blauschwarz, Akzente cyan, Warnungen im Gelb des Bildes; Rot, Grün und Violett behalten ihre Bedeutung. Die Palette gilt für die ganze App, also für jeden Tab rechts, und nur für ein dunkles Fenster. Sie ist so zurückhaltend wie das eigene dunkle Aussehen der App. `/neon colors off` nimmt sie zurück, ohne das Bild zu ändern.
+
+Die Palette wird von `hooks/make-colors.js` aus wenigen Farben berechnet. Diese Datei stammt unverändert aus der Plugin-Anleitung von Claude Code; nach einem Update von Claude Code sollte sie neu kopiert werden.
+
 ## Für welches Fenster
 
 Das Bild wird auf die Fensterbreite eingepasst und am unteren Rand gehalten. Ein breites, flaches Fenster zeigt deshalb nur die unteren zwei Drittel, und mit Seitenleiste und rechtem Panel nur zwei Streifen neben der Textspalte. Darauf ist der Aufbau ausgelegt: Die Stadt füllt etwa die untere Hälfte dessen, was ein solches Fenster zeigt, und die Blickpunkte stehen in diesen Streifen – links der hohe Turm mit der Station, rechts Brücke, Lichtsäule und ein Hologramm. In einem höheren Fenster ist darüber einfach mehr Himmel.
@@ -75,7 +82,7 @@ Wo kein Shader spielt (reduzierte Bewegung im System, keine GPU-Beschleunigung, 
 
 ## Was es nicht tut
 
-Es liest von Claudes Antworten nur, ob das Wort „merged" vorkommt, und behält nichts davon. Es speichert drei Dinge: ob das Theme überall aus ist, die eigene Wahl einer Session unter deren Id (für die 200 Sessions, die zuletzt gewählt haben), und ob der automatische Gelb-Puls aus ist. Um Sessions zu unterscheiden, liest es eine Umgebungsvariable, die Id der Desktop-App für die Session. Die Position des Zeigers bekommt das Plugin nie; die App gibt sie direkt dem Shader. Es sendet nichts irgendwohin.
+Es liest von Claudes Antworten nur, ob das Wort „merged" vorkommt, und behält nichts davon. Es speichert vier Dinge: ob das Theme überall aus ist, die eigene Wahl einer Session unter deren Id (für die 200 Sessions, die zuletzt gewählt haben), ob der automatische Gelb-Puls aus ist und ob die App-Farben aus sind. Um Sessions zu unterscheiden, liest es eine Umgebungsvariable, die Id der Desktop-App für die Session. Die Position des Zeigers bekommt das Plugin nie; die App gibt sie direkt dem Shader. Es sendet nichts irgendwohin.
 
 ## Ändern
 

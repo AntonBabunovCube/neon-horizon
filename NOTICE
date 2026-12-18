@@ -7,3 +7,7 @@ column in the shader, and the test for the word "merged" follow that plugin.
 
 The picture, its made-up script and its shader are this plugin's own. It holds no
 artwork, logo, typeface or name of any game, film or company.
+
+hooks/make-colors.js and hooks/make-colors.d.ts are copied unchanged from the
+plugin-authoring skill of Claude Code (Anthropic, PBC), which gives them out to
+be copied into a plugin's hooks folder.
