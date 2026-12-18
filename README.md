@@ -1,6 +1,6 @@
 # Neon Horizon
 
-Ein Backdrop-Theme für die Claude-Desktop-App (Code-Tab): eine ferne Neon-Skyline bei Nacht hinter dem Chat. Türme, Reklameflächen und Schilder mit erfundenen Glyphen in Cyan, Magenta, Violett und Gelb stehen an beiden Seiten: links höher und dichter mit einem Turm, der alle überragt, rechts niedriger hinter einer Schrägseilbrücke. Davor läuft eine Monorail-Trasse. Mitte und Himmel bleiben dunkel, damit der Text ruhig lesbar ist. Standardmäßig in jeder Session an.
+Ein Backdrop-Theme für die Claude-Desktop-App (Code-Tab): eine ferne Neon-Skyline bei Nacht hinter dem Chat. Türme, Reklameflächen und Schilder mit erfundenen Glyphen in Cyan, Magenta, Violett und Gelb stehen an beiden Seiten: links höher und dichter mit einem Turm, der alle überragt, rechts niedriger hinter einer Schrägseilbrücke und mit einem Turm, der eine Lichtsäule in den Himmel schickt. Davor schwingt eine Monorail-Trasse durchs Bild, mit einer Station am hohen Turm; von der Brücke führt eine Hochstraße nach links hinauf. Mitte und Himmel bleiben dunkel, damit der Text ruhig lesbar ist. Standardmäßig in jeder Session an.
 
 Die Farbstimmung ist von Cyberpunk-Stadtbildern inspiriert. Alles im Bild ist eigene Zeichnung aus `tools/generate.mjs`: keine Screenshots, Logos, Schriften oder Namen aus einem Spiel, Film oder von einer Firma.
 
@@ -43,8 +43,8 @@ claude plugin install neon-horizon@neon-horizon --scope user
 
 Ein Shader spielt über dem Standbild: feiner Regen, kleine Lichter, die zwischen den Türmen fliegen, Fenster und Bildschirme, die langsam atmen, ziehender Dunst und feine Scanlines. Hinter der Textspalte ist alles gedämpft.
 
-- Zug: alle 40 bis 90 Sekunden fährt ein Zug mit beleuchteten Fenstern über die Monorail-Trasse, in etwa 13 Sekunden von einer Seite zur anderen.
-- Autos: auf den beiden Straßen über dem Wasser fahren einige Autos als kleine Lichtpaare, vorn hell, hinten pink.
+- Zug: alle 40 bis 90 Sekunden fährt ein Zug mit beleuchteten Fenstern über die Monorail-Trasse von einer Seite zur anderen. Er bremst in die Station am hohen Turm, hält dort ein paar Sekunden und fährt wieder an; über der Mitte ist er weiter weg, also kleiner und blasser.
+- Autos: auf der linken Straße, über die Brücke und weiter die Hochstraße hinauf fahren Autos als kleine Lichtpaare, vorn hell, hinten pink. Auf der Hochstraße verschwinden sie hinter den nahen Türmen.
 - Zeiger: Wo sich der Zeiger bewegt, zieht er eine gelbe Neonlinie hinter sich her: eine glatte Kurve mit hellem Kern am Kopf, die nach hinten dünner wird und in knapp zwei Sekunden ausblendet. Schnelle Striche leuchten kräftiger, ein ruhender Zeiger zeichnet nichts. Dazu kommt ein kaum sichtbarer Cyan-Schein um den Zeiger. Ein Klick tut nichts.
 - Glitch: alle 30 bis 60 Sekunden bricht ein Schild für etwa eine Drittelsekunde in Rot und Pink auf.
 - Gelb-Puls: sagt Claude „merged", leuchtet die Skyline etwa drei Sekunden gelb auf.

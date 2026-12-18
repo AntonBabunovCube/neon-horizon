@@ -114,9 +114,27 @@ function buildings(name) {
     // A few towers stand out.
     if (chance(0.18)) top *= R(1.12, 1.34)
     top = Math.min(top, spec.cap)
-    const b = { x, w, top, blocks: [{ x, w, top }], slant: null, antenna: null }
+    const b = { x, w, top, blocks: [{ x, w, top }], slant: null, antenna: null, round: 0, gate: false }
     const kind = rnd()
-    if (kind < 0.36 && w > 26) {
+    if (kind < 0.1 && w > 30) {
+      // Tiers: two or three blocks, each narrower than the one beneath and set in its middle.
+      let tw = w
+      let tt = top
+      for (let tier = RI(2, 3); tier > 0; tier--) {
+        tw *= R(0.58, 0.74)
+        tt = Math.min(tt + top * R(0.07, 0.15), spec.cap + 50)
+        b.blocks.push({ x: x + (w - tw) / 2, w: tw, top: tt })
+      }
+    } else if (kind < 0.18 && w > 30 && name !== 'far') {
+      // A round tower: its top is a low dome.
+      b.round = Math.min(w / 2, R(9, 16))
+    } else if (kind < 0.25 && w > 50 && top > 230 && (name === 'fore' || name === 'near')) {
+      // A gate: two legs and a block across their tops, with the open air between.
+      const leg = w * R(0.26, 0.33)
+      const deep = top * R(0.24, 0.36)
+      b.gate = true
+      b.blocks = [{ x, w: leg, top }, { x: x + w - leg, w: leg, top }, { x, w, top, bottom: top - deep }]
+    } else if (kind < 0.46 && w > 26) {
       // A narrower block on top, and sometimes one more on that.
       const uw = w * R(0.45, 0.72)
       const ux = x + R(0, w - uw)
@@ -126,9 +144,9 @@ function buildings(name) {
         const vw = uw * R(0.35, 0.6)
         b.blocks.push({ x: ux + R(0, uw - vw), w: vw, top: Math.min(ut + top * R(0.05, 0.14), spec.cap + 50) })
       }
-    } else if (kind < 0.5) {
-      // A slanted roof: one corner higher.
-      b.slant = { rise: R(8, 26), left: chance(0.5) }
+    } else if (kind < 0.6) {
+      // A slanted roof: one corner higher, sometimes much higher.
+      b.slant = { rise: chance(0.3) ? R(30, 52) : R(8, 26), left: chance(0.5) }
     }
     if (chance(name === 'far' ? 0.14 : 0.4)) {
       const last = b.blocks[b.blocks.length - 1]
@@ -144,7 +162,12 @@ function silhouette(list) {
   let d = ''
   for (const b of list) {
     for (const k of b.blocks) {
-      d += `M${f0(k.x)} ${H}V${f0(H - k.top)}h${f0(k.w)}V${H}z`
+      const foot = H - (k.bottom ?? 0)
+      d += `M${f0(k.x)} ${f0(foot)}V${f0(H - k.top)}h${f0(k.w)}V${f0(foot)}z`
+    }
+    if (b.round) {
+      const k = b.blocks[0]
+      d += `M${f0(k.x)} ${f0(H - k.top)}a${f(k.w / 2)} ${f(b.round)} 0 0 1 ${f0(k.w)} 0z`
     }
     if (b.slant) {
       const k = b.blocks[0]
@@ -164,8 +187,8 @@ function silhouette(list) {
 const WINDOWS = {
   far: { sw: 1.2, on: 1.3, off: 2.5, floor: 5.6, lit: 0.1, pad: 2.5, n: f0, glow: 0.3 },
   mid: { sw: 1.7, on: 1.9, off: 2.2, floor: 6.4, lit: 0.26, pad: 3, n: f0, glow: 0.42 },
-  fore: { sw: 2.1, on: 2.4, off: 2.6, floor: 7.8, lit: 0.3, pad: 4, n: f, glow: 0.64 },
-  near: { sw: 2.5, on: 2.9, off: 3.2, floor: 9.4, lit: 0.26, pad: 5, n: f, glow: 0.76 },
+  fore: { sw: 2.1, on: 2.4, off: 2.6, floor: 7.8, lit: 0.26, pad: 4, n: f0, glow: 0.64 },
+  near: { sw: 2.5, on: 2.9, off: 3.2, floor: 9.4, lit: 0.22, pad: 5, n: f, glow: 0.76 },
 }
 const lit = bag()
 // Ribs and bands: whole fronts lined with light, dimmer than windows.
@@ -187,7 +210,7 @@ function windows(name, list) {
     const lined = pick(FRONT_INKS)
     for (const k of b.blocks) {
       // Nothing is drawn under the water, nor where the towers in front stand.
-      const foot = Math.min(SHORE - 6, H - (before ? profile(k.x + k.w / 2, before) * (name === 'fore' ? 0.55 : 0.72) : 0))
+      const foot = Math.min(SHORE - 6, H - (k.bottom ?? 0) - s.pad, H - (before ? profile(k.x + k.w / 2, before) * 0.72 : 0))
       if (front === 'bands' && k.w > 20) {
         // A striped front: a line of light every other floor.
         for (let y = H - k.top + s.pad + 2; y < foot; y += s.floor * 2) {
@@ -212,7 +235,7 @@ function windows(name, list) {
       // Lit windows come in groups, as floors and rooms in use do, with dark front between them: no even rows of
       // dots from roof to ground.
       const share = (s.lit / 0.24) * busy * (front === 'ribs' ? 0.45 : 1)
-      const groups = Math.min(11, Math.round(((cols * floors) / 54) * share) + (chance(0.5) ? 1 : 0))
+      const groups = Math.min(9, Math.round(((cols * floors) / 58) * share) + (chance(0.5) ? 1 : 0))
       for (let g = 0; g < groups; g++) {
         const wide = RI(2, Math.max(2, Math.min(cols, 10)))
         const deep = Math.min(floors, RI(2, Math.max(2, Math.min(floors, 9))))
@@ -522,7 +545,7 @@ const megaEdges = bag()
 // The one tower that stands over all the others: left of the middle, nearer than the great towers and not lost in
 // the haze. A shaft that steps in twice, a crown of three masts, ribs of light down its front, lines of light up its
 // edges, and a column of large panels. What stands before it hides its foot.
-const LEAD = { x: 296, w: 118, top: 770 }
+const LEAD = { x: 372, w: 118, top: 770 }
 const leadAds = adSet()
 let leadShape = ''
 let leadRibs = ''
@@ -555,6 +578,64 @@ const leadBeacons = []
   }
 }
 
+// What stands on and between the towers: walkways from one tower to the next, landing decks that jut out from a
+// side, and cranes on roofs. All dark shapes; a walkway and a deck carry a little light.
+const extras = { fore: '', near: '' }
+let cranes = ''
+let walkLights = ''
+const pads = []
+for (const name of ['fore', 'near']) {
+  const list = name === 'fore' ? fore : near
+  for (let i = 0; i + 1 < list.length; i++) {
+    const a = list[i]
+    const b = list[i + 1]
+    const gap = b.x - (a.x + a.w)
+    if (side(a.x + a.w) < 230) continue
+    if (gap > 3 && gap < 24 && Math.min(a.top, b.top) > 210 && !a.gate && !b.gate && chance(0.55)) {
+      // A walkway across the gap.
+      const high = Math.min(a.top, b.top) * R(0.45, 0.82)
+      extras[name] += `M${f0(a.x + a.w - 1)} ${f0(H - high)}h${f0(gap + 2)}v5h${f0(-gap - 2)}z`
+      walkLights += `M${f0(a.x + a.w)} ${f(H - high + 2.5)}h${f0(gap)}`
+    }
+    if (name === 'near' && a.top > 260 && !a.gate && chance(0.2)) {
+      // A landing deck on a bracket, with a lamp at its tip.
+      const out = chance(0.5) ? -1 : 1
+      const from = out < 0 ? a.x : a.x + a.w
+      const high = a.top * R(0.55, 0.85)
+      extras.near += `M${f0(from)} ${f0(H - high)}h${out * 19}v2.6h${-out * 19}zM${f0(from)} ${f0(H - high + 12)}l${out * 13} -9.6v2.2l${-out * 13} 9.6z`
+      pads.push({ x: from + out * 18, y: H - high - 1.6, tone: 'yellow', near: true })
+    }
+  }
+}
+{
+  // Cranes stand on roofs of the nearer middle ground, where the sky's glow is behind them.
+  let built = 0
+  for (const b of fore) {
+    if (built >= 4 || b.gate || side(b.x + b.w / 2) < 170 || side(b.x + b.w / 2) > 470 || b.top < 150 || b.top > 340 || !chance(0.3)) continue
+    const k = b.blocks[b.blocks.length - 1]
+    const out = b.x + b.w / 2 < W / 2 ? 1 : -1
+    const mx = k.x + k.w * 0.5
+    const my = H - k.top
+    const mast = R(34, 52)
+    const jib = R(40, 62)
+    // A mast, a long arm toward the middle and a short one back, a stay over the top, and a line with a load.
+    cranes +=
+      `M${f0(mx)} ${f0(my)}v${f0(-mast)}M${f0(mx - out * 13)} ${f0(my - mast + 6)}h${f0(out * (jib + 13))}` +
+      `M${f0(mx - out * 13)} ${f0(my - mast + 6)}L${f0(mx)} ${f0(my - mast - 5)}L${f0(mx + out * jib * 0.7)} ${f0(my - mast + 6)}` +
+      `M${f0(mx + out * jib * 0.8)} ${f0(my - mast + 6)}v${f0(R(12, 22))}`
+    pads.push({ x: mx, y: my - mast - 6, tone: 'magenta', near: false })
+    built++
+  }
+}
+
+// A tower that sends a column of light into the sky, at the right: the second thing the eye finds, after the tall
+// tower at the left.
+const SHAFT = { x: 1368, w: 34, top: 560 }
+const shaftTower =
+  `M${SHAFT.x} ${H}V${H - SHAFT.top}h${SHAFT.w}V${H}zM${SHAFT.x + 6} ${H - SHAFT.top}v-22h${SHAFT.w - 12}v22z` +
+  `M${SHAFT.x + 12} ${H - SHAFT.top - 22}v-14h${SHAFT.w - 24}v14z`
+const shaftLight = `M${SHAFT.x + SHAFT.w / 2 - 5} ${H - SHAFT.top - 36}L${SHAFT.x + SHAFT.w / 2 - 17} 0h34L${SHAFT.x + SHAFT.w / 2 + 5} ${H - SHAFT.top - 36}z`
+
 // Edges, strips and braces on the nearer towers.
 const edges = bag()
 let dimEdges = ''
@@ -569,7 +650,7 @@ for (const [list, name] of [[mid, 'mid'], [fore, 'fore'], [near, 'near']]) {
       const both = chance(0.45)
       const tone = chance(0.6) ? 'cyan' : pick(STRIP_INKS)
       for (const at of both ? [k.x + 0.7, k.x + k.w - 0.7] : [chance(0.5) ? k.x + 0.7 : k.x + k.w - 0.7]) {
-        const line = `M${f(at)} ${f0(H - k.top + 1)}v${f0(Math.min(k.top * R(0.3, 0.8), k.top - 70))}`
+        const line = `M${f(at)} ${f0(H - k.top + 1)}v${f0(Math.min(k.top * R(0.3, 0.8), k.top - 70, k.top - (k.bottom ?? 0) - 3))}`
         if (isNear) edges(tone, line)
         else dimEdges += line
       }
@@ -617,7 +698,7 @@ const taken = () => [...ads.list, ...foreAds.list, ...signs]
 for (const [list, set, least] of [[fore, foreAds, 0.5], [near, ads, 0.75]]) {
   for (const half of [-1, 1]) {
     const towers = list
-      .filter(b => (b.x + b.w / 2 - W / 2) * half > 190 && b.top > 160 && b.x > 6 && b.x + b.w < W - 6)
+      .filter(b => !b.gate && (b.x + b.w / 2 - W / 2) * half > 190 && b.top > 160 && b.x > 6 && b.x + b.w < W - 6)
       .sort((one, other) => other.top - one.top)
     let yellow = set === ads ? 0 : 1
     for (const b of towers) {
@@ -693,7 +774,7 @@ let holoTowers = ''
 let holoFrames = ''
 for (const half of [-1, 1]) {
   // They keep clear of the tower that stands over all, at the left, and of the bridge's pier, at the right.
-  for (const [from, to] of half < 0 ? [[0.33, 0.37], [0.72, 0.76], [0.88, 0.92]] : [[0.5, 0.55], [0.68, 0.73], [0.85, 0.9]]) {
+  for (const [from, to] of half < 0 ? [[0.7, 0.74], [0.87, 0.91]] : [[0.5, 0.54], [0.61, 0.65], [0.86, 0.9]]) {
     for (let tries = 0; tries < 12; tries++) {
       const w = R(50, 76)
       const h = w * R(1.5, 2.2)
@@ -731,12 +812,27 @@ for (const half of [-1, 1]) {
   const right = Math.max(from, to)
   track += `M${f0(left)} ${f0(y)}H${f0(right)}v5H${f0(left)}z`
   for (let x = left + 30; x < right - 10; x += 74) track += `M${f0(x)} ${f0(y + 5)}h7V${H}h-7z`
-  // The deck ends in a ramp down toward the middle.
-  track += half < 0 ? `M${f0(right)} ${f0(y)}l70 ${f0(SHORE - y)}h-12l-58 ${f0(y + 5 - SHORE)}z` : `M${f0(left)} ${f0(y)}l-70 ${f0(SHORE - y)}h12l58 ${f0(y + 5 - SHORE)}z`
+  // The left deck ends in a ramp down toward the middle. The right one, the bridge's, runs on as the highway.
+  if (half < 0) track += `M${f0(right)} ${f0(y)}l70 ${f0(SHORE - y)}h-12l-58 ${f0(y + 5 - SHORE)}z`
   lamps += `M${f0(left + 6)} ${f(y - 1.6)}H${f0(right - 6)}`
   kerbs += `M${f0(left)} ${f(y + 0.4)}H${f0(right)}`
   // Where the deck begins outside the picture, which way it runs inward, how long it is, how high its top stands.
   roads.push([from, -half, Math.round(right - left), Math.round(H - y)])
+}
+// The highway: from the bridge's deck on to the left, climbing, on stilts, further back than the near towers, which
+// hide stretches of it. For each road, what comes after its level deck: how far it runs on and how high it ends
+// (the highway), or how long its ramp down to the shore is (the left road).
+const HIGHWAY = { to: -10, top: 176 }
+const roadEnds = [[0, 0, 70], [BRIDGE.x - 232 - HIGHWAY.to, HIGHWAY.top, 0]]
+let highway = ''
+let highwayLamps = ''
+{
+  const from = BRIDGE.x - 232
+  const low = roads[1][3]
+  const at = x => H - (low + ((HIGHWAY.top - low) * (from - x)) / (from - HIGHWAY.to))
+  highway += `M${from} ${f0(at(from))}L${HIGHWAY.to} ${f0(at(HIGHWAY.to))}v3.4L${from} ${f(at(from) + 3.4)}z`
+  for (let x = from - 46; x > 0; x -= 64) highway += `M${x} ${f0(at(x) + 3)}h3.6V${H}h-3.6z`
+  highwayLamps = `M${from} ${f(at(from) - 1.3)}L${HIGHWAY.to} ${f(at(HIGHWAY.to) - 1.3)}`
 }
 
 // The bridge's pier and stays, from the deck the right road has just laid.
@@ -755,15 +851,54 @@ let stays = ''
   }
 }
 
-// The monorail: one beam across the whole picture, before everything else, on slender piers that stand in the
-// water. A train runs on it now and then where the shader plays. How high its top stands, from the bottom:
-const RAIL = 252
-let rail = `M-10 ${H - RAIL}H${W + 10}v4.5H-10z`
+// The monorail: one beam across the whole picture, before everything else, on slender piers. It does not run level:
+// at both sides it is high and near, and across the middle it swings away, lower, thinner and paler, as a line seen
+// far off. A train runs on it now and then where the shader plays, and stops at the station.
+// How high the beam's top stands at the sides and in the middle, where the middle is, how far from it the beam stays
+// low, and over what length it then climbs.
+const RAIL = { side: 256, mid: 190, at: 860, flat: 60, rise: 280 }
+const railEase = x => {
+  const t = clamp((Math.abs(x - RAIL.at) - RAIL.flat) / RAIL.rise, 0, 1)
+  return t * t * (3 - 2 * t)
+}
+const railTop = x => RAIL.mid + (RAIL.side - RAIL.mid) * railEase(x)
+/** How near the beam is at x: 1 at the sides, a half in the middle. */
+const railNear = x => 0.5 + 0.5 * railEase(x)
+let rail = ''
+let railLine = ''
 let railLamps = ''
-for (let x = 70; x < W; x += 162) {
-  // A pier with a head under the beam, and a lamp at the head.
-  rail += `M${x - 2.5} ${H - RAIL + 4.5}h5V${H}h-5zM${x - 9} ${H - RAIL + 4.5}h18v3h-18z`
-  railLamps += `M${x} ${f(H - RAIL + 9)}h.1`
+{
+  let back = ''
+  for (let x = -10; x <= W + 10; x += 30) {
+    const y = H - railTop(x)
+    rail += `${x === -10 ? 'M' : 'L'}${x} ${f(y)}`
+    railLine += `${x === -10 ? 'M' : 'L'}${x} ${f(y - 0.5)}`
+    back = `L${x} ${f(y + 4.6 * railNear(x))}` + back
+  }
+  rail += back + 'z'
+  for (let x = 64; x < W; x += Math.max(84, 158 * railNear(x))) {
+    // A pier with a head under the beam, and a lamp at the head.
+    const near = railNear(x)
+    const y = H - railTop(x) + 4.6 * near
+    rail += `M${f(x - 2.6 * near)} ${f(y)}h${f(5.2 * near)}V${H}h${f(-5.2 * near)}zM${f(x - 9 * near)} ${f(y)}h${f(18 * near)}v${f(3 * near)}h${f(-18 * near)}z`
+    if (near > 0.8) railLamps += `M${f0(x)} ${f(y + 5)}h.1`
+  }
+}
+// The station: at the tall tower, where the beam is level. A deck beside the beam, a roof on posts with a strip of
+// light under it, and a yellow line along the deck's edge.
+const STATION = LEAD.x + LEAD.w / 2
+let station = ''
+let stationLight = ''
+let stationEdge = ''
+let stationGlow = ''
+{
+  const y = H - railTop(STATION)
+  const half = 66
+  station += `M${STATION - half} ${f(y - 21)}h${half * 2}v2.8h${-half * 2}zM${STATION - half + 4} ${f(y + 1)}h${half * 2 - 8}v4h${-(half * 2 - 8)}z`
+  for (const at of [-58, -20, 20, 58]) station += `M${STATION + at - 0.9} ${f(y - 18.2)}h1.8V${f(y + 1)}h-1.8z`
+  stationLight = `M${STATION - half + 3} ${f(y - 17.4)}h${half * 2 - 6}`
+  stationEdge = `M${STATION - half + 5} ${f(y + 0.6)}h${half * 2 - 10}`
+  stationGlow = `<rect x="${STATION - half + 3}" y="${f(y - 17)}" width="${half * 2 - 6}" height="18" fill="${INK.warm}" opacity=".11"/>`
 }
 
 const signPaths = (list, tone, key) => list.filter(s => s.tone === tone).map(s => s[key]).join('')
@@ -812,6 +947,10 @@ const neon =
   SIGN_TONES.map(tone => tag(signPaths(signs, tone, 'glyphs'), `stroke="${tone === 'cyan' ? INK.pale : INK[tone]}" stroke-width="1.5"`)).join('') +
   adNeon(ads) +
   tag(lamps, `stroke="${INK.yellow}" stroke-width="1.9" stroke-dasharray=".1 15" opacity=".9"`) +
+  tag(stationLight, `stroke="${INK.pale}" stroke-width="1.4" opacity=".9"`) +
+  tag(stationEdge, `stroke="${INK.yellow}" stroke-width="1" stroke-dasharray="3 3" stroke-linecap="butt" opacity=".8"`) +
+  tag(walkLights, `stroke="${INK.warm}" stroke-width="1.6" stroke-dasharray="1.6 2.2" stroke-linecap="butt" opacity=".8"`) +
+  tag(dots(pads.filter(o => o.near), 1.5), `fill="${INK.yellow}"`) +
   tag(stays, `stroke="${INK.pale}" stroke-width=".8" opacity=".42"`) +
   tag(dots([{ x: BRIDGE.x, y: H - BRIDGE.top - 31 }], 1.7), `fill="${INK.yellow}"`) +
   tag(railLamps, `stroke="${INK.pale}" stroke-width="2.2" opacity=".85"`) +
@@ -875,6 +1014,8 @@ const svg =
   fade('n-holo-2', [[0, INK.yellow], [0.55, INK.magenta], [1, INK.violet]], DOWN) +
   Object.keys(FADE_TO).map(tone => fade(`n-fade-${tone}`, [[0, INK[tone]], [0.2, INK[tone]], [1, INK[FADE_TO[tone]]]], DOWN)).join('') +
   ['cyan', 'teal', 'yellow', 'magenta', 'violet', 'blue'].map(tone => fade(`n-wash-${tone}`, [[0, INK[tone], 0.2], [1, INK[tone], 0]], DOWN)).join('') +
+  fade('n-rail', [[0, '#04060A'], [0.5, '#16323D'], [1, '#04060A']], `gradientUnits="userSpaceOnUse" x1="${RAIL.at - RAIL.flat - RAIL.rise}" y1="0" x2="${RAIL.at + RAIL.flat + RAIL.rise}" y2="0"`) +
+  fade('n-shaft', [[0, '#8FF3FF', 0], [0.55, '#8FF3FF', 0.1], [1, '#8FF3FF', 0.36]], `gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="${H - SHAFT.top - 36}"`) +
   fade('n-lead', [[0, '#0D1B26'], [0.5, '#0A121E'], [1, '#0B1020']], `gradientUnits="userSpaceOnUse" x1="0" y1="${H}" x2="0" y2="60"`) +
   fade('n-deep', [[0, '#05070D', 0.86], [1, '#03040A', 0.97]], DOWN) +
   glow('n-dome', INK.cyan, 0.15, dome) +
@@ -947,7 +1088,15 @@ const svg =
   `</g>` +
   tag(holoTowers, `fill="#0A0F1C"`) +
   tag(silhouette(fore), `fill="${LAYERS.fore.fill}"`) +
+  tag(extras.fore, `fill="${LAYERS.fore.fill}"`) +
+  tag(cranes, `fill="none" stroke="#0A111C" stroke-width="1.7" stroke-linejoin="round"`) +
+  tag(dots(pads.filter(o => !o.near), 1.3), `fill="${INK.magenta}" opacity=".85"`) +
   windowTags('fore') +
+  // The tower with the column of light.
+  tag(shaftLight, `fill="url(#n-shaft)" filter="url(#n-blur)"`) +
+  tag(shaftTower, `fill="#0A0F1C"`) +
+  `<rect x="${SHAFT.x + 1}" y="${H - SHAFT.top + 1}" width="1.4" height="${SHAFT.top - 120}" fill="${INK.cyan}" opacity=".7"/>` +
+  `<rect x="${SHAFT.x + SHAFT.w - 2.4}" y="${H - SHAFT.top + 1}" width="1.4" height="${SHAFT.top - 120}" fill="${INK.cyan}" opacity=".7"/>` +
   washTags('fore') +
   `<g opacity=".7">` +
   `<use href="#n-fore-ads" filter="url(#n-spill)" opacity=".3"/>` +
@@ -958,7 +1107,10 @@ const svg =
   `</g>` +
   `<rect y="620" width="${W}" height="380" fill="url(#n-haze)"/>` +
   `<g mask="url(#n-low)"><g transform="skewX(-11)" fill="url(#n-sheet)">${veil}</g></g>` +
-  tag(silhouette(near), `fill="${LAYERS.near.fill}"`) +
+  // The highway runs behind the near towers.
+  tag(highway, `fill="#060A11"`) +
+  tag(highwayLamps, `fill="none" stroke="${INK.warm}" stroke-width="1.5" stroke-dasharray=".1 14" stroke-linecap="round" opacity=".7"`) +
+  tag(silhouette(near) + extras.near, `fill="${LAYERS.near.fill}"`) +
   tag(braces, `fill="none" stroke="${INK.cyan}" stroke-width=".8" opacity=".16"`) +
   windowTags('near') +
   tag(stilts, `fill="none" stroke="#0A0E16" stroke-width="1.6"`) +
@@ -975,8 +1127,10 @@ const svg =
   neon +
   tag(track + bridge, `fill="#04060A"`) +
   tag(kerbs, `fill="none" stroke="#1E4350" stroke-width=".9"`) +
-  tag(rail, `fill="#04060A"`) +
-  `<rect x="-10" y="${H - RAIL - 0.5}" width="${W + 20}" height="1" fill="${INK.cyan}" opacity=".28"/>` +
+  stationGlow +
+  tag(station, `fill="#04060A"`) +
+  tag(rail, `fill="url(#n-rail)"`) +
+  tag(railLine, `fill="none" stroke="${INK.cyan}" stroke-width=".9" opacity=".24"`) +
   // The water: dark, with the lights above it drawn again upside down, squeezed and smeared.
   `<rect y="${SHORE}" width="${W}" height="${H - SHORE}" fill="url(#n-deep)"/>` +
   `<g mask="url(#n-wet)"><g transform="matrix(1 0 0 -.45 0 ${f(SHORE * 1.45)})" filter="url(#n-smear)" opacity=".38">` +
@@ -993,7 +1147,7 @@ const svg =
 const towerRows = []
 for (const b of near) {
   for (const k of b.blocks) {
-    if (k.top > 150) towerRows.push([Math.round(k.x), Math.round(k.x + k.w), Math.round(k.top)])
+    if (k.top > 150 && !k.bottom) towerRows.push([Math.round(k.x), Math.round(k.x + k.w), Math.round(k.top)])
   }
 }
 // The holograms are left out: a glitch stays a small patch.
@@ -1003,7 +1157,9 @@ const tables =
   `// <tables> written by tools/generate.mjs\n` +
   `const TOWERS = table([\n${rows(towerRows)}\n])\nconst TOWER_COUNT = ${towerRows.length}\n` +
   `const SIGNS = table([\n${rows(signRows)}\n])\nconst SIGN_COUNT = ${signRows.length}\n` +
-  `const ROADS = table([\n${rows(roads)}\n])\nconst RAIL = ${RAIL}\nconst SHORE = ${H - SHORE}\n` +
+  `const ROADS = table([\n${rows(roads)}\n])\nconst ROAD_ENDS = table([\n${rows(roadEnds)}\n])\n` +
+  `const RAIL_SIDE = ${RAIL.side}\nconst RAIL_MID = ${RAIL.mid}\nconst RAIL_AT = ${RAIL.at}\nconst RAIL_FLAT = ${RAIL.flat}\nconst RAIL_RISE = ${RAIL.rise}\n` +
+  `const STATION = ${STATION}\nconst SHORE = ${H - SHORE}\n` +
   `// </tables>`
 
 if (!ARGS.includes('--no-write')) {

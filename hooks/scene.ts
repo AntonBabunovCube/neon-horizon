@@ -10,7 +10,8 @@
 // "flash" keeps the yellow pulse (one texel), "city" draws over every pixel, "traffic" lays the flying lights on top,
 // "train" the train on the monorail, and "cars" the cars on the two roads.
 import {
-  abs, buffer, clamp, composer, cos, dot, dt, exp, first, floor, int, length, max, min, mix, mod, picture, pointers,
+  abs, buffer, clamp, composer, cos, dot, dt, exp, first, floor, int, length, max, min, mix, mod, normalize, picture,
+  pointers,
   scene, shader, shapes, sin, size, smoothstep, step, table, time, unsigned, values, vec2, vec3, vec4,
 } from 'claude-code/shader'
 import type { Buffer } from 'claude-code/shader'
@@ -38,56 +39,71 @@ const live = values({ pulse: [0, 1] })
 
 // <tables> written by tools/generate.mjs
 const TOWERS = table([
-  [-30, 48, 514],
-  [48, 122, 616],
-  [69, 119, 737],
-  [79, 103, 780],
-  [136, 232, 617],
-  [151, 195, 689],
-  [232, 285, 324],
-  [240, 274, 386],
-  [256, 271, 417],
-  [299, 361, 414],
-  [361, 444, 328],
-  [444, 491, 237],
-  [491, 548, 233],
-  [1236, 1328, 263],
-  [1252, 1315, 318],
-  [1276, 1306, 355],
-  [1344, 1388, 357],
-  [1349, 1380, 434],
-  [1407, 1476, 364],
-  [1414, 1459, 401],
-  [1476, 1555, 468],
-  [1555, 1631, 344],
+  [-30, 47, 623],
+  [47, 120, 390],
+  [62, 104, 427],
+  [68, 99, 468],
+  [120, 192, 533],
+  [130, 182, 577],
+  [139, 174, 628],
+  [201, 258, 564],
+  [258, 308, 313],
+  [268, 298, 335],
+  [273, 293, 366],
+  [275, 290, 411],
+  [308, 390, 378],
+  [390, 450, 325],
+  [456, 549, 242],
+  [473, 532, 274],
+  [482, 523, 297],
+  [490, 516, 333],
+  [1248, 1292, 256],
+  [1255, 1285, 289],
+  [1260, 1280, 308],
+  [1264, 1277, 345],
+  [1292, 1378, 185],
+  [1386, 1438, 444],
+  [1405, 1433, 509],
+  [1421, 1431, 567],
+  [1454, 1501, 575],
+  [1469, 1490, 640],
+  [1501, 1588, 528],
+  [1523, 1585, 658],
+  [1588, 1668, 440],
 ])
-const TOWER_COUNT = 22
+const TOWER_COUNT = 31
 const SIGNS = table([
-  [127, 311, 18, 55],
-  [57, 623, 59, 28],
-  [353, 123, 25, 124],
-  [394, 210, 43, 29],
-  [239, 282, 36, 25],
-  [1479, 400, 34, 23],
-  [1328, 210, 23, 70],
-  [1324, 121, 19, 56],
-  [173, 232, 43, 78],
-  [70, 498, 40, 81],
-  [312, 334, 29, 68],
-  [369, 273, 65, 42],
-  [405, 125, 31, 49],
-  [236, 244, 45, 29],
-  [495, 139, 48, 23],
-  [495, 199, 48, 22],
-  [1491, 134, 53, 83],
-  [1435, 254, 30, 55],
+  [114, 141, 18, 72],
+  [320, 334, 55, 26],
+  [544, 127, 18, 87],
+  [1447, 481, 21, 63],
+  [1486, 232, 19, 95],
+  [1427, 249, 25, 76],
+  [1240, 160, 18, 56],
+  [205, 199, 49, 120],
+  [340, 140, 38, 98],
+  [409, 198, 33, 61],
+  [265, 133, 37, 83],
+  [467, 144, 43, 71],
+  [1458, 367, 39, 94],
+  [1528, 329, 43, 83],
+  [1530, 237, 29, 71],
 ])
-const SIGN_COUNT = 18
+const SIGN_COUNT = 15
 const ROADS = table([
-  [-10, 1, 569, 107],
-  [1610, -1, 766, 115],
+  [-10, 1, 545, 116],
+  [1610, -1, 766, 109],
 ])
-const RAIL = 252
+const ROAD_ENDS = table([
+  [0, 0, 70],
+  [854, 176, 0],
+])
+const RAIL_SIDE = 256
+const RAIL_MID = 190
+const RAIL_AT = 860
+const RAIL_FLAT = 60
+const RAIL_RISE = 280
+const STATION = 431
 const SHORE = 56
 // </tables>
 
@@ -375,64 +391,92 @@ const traffic = shapes(
   },
 )
 
-// The train. Every 40 to 90 seconds one runs along the monorail's beam, from one side of the picture to the other, in
-// about thirteen seconds: four cars with lit windows, a lamp at the nose and a small one at the tail. It runs before
-// everything else in the picture, as the beam does, so nothing hides it.
+// The monorail's beam, as tools/generate.mjs draws it: high and near at both sides, and swinging away across the
+// middle, lower and further off. How high its top stands at x, and how near it is there (1 at the sides, a half in
+// the middle): what runs on it is drawn that much smaller.
+const railEase = (x: number) => {
+  const t = clamp((abs(x - RAIL_AT) - RAIL_FLAT) / RAIL_RISE, 0, 1)
+  return t * t * (3 - 2 * t)
+}
+const railTop = (x: number) => RAIL_MID + (RAIL_SIDE - RAIL_MID) * railEase(x)
+const railNear = (x: number) => 0.5 + 0.5 * railEase(x)
+
+// The train. Every 40 to 90 seconds one runs along the beam from one side of the picture to the other: four cars
+// with lit windows, a lamp at the nose and a small one at the tail. It brakes into the station at the tall tower,
+// stands there a few seconds and pulls out again. It runs before everything else in the picture, as the beam does,
+// so nothing hides it. Each car is a shape of its own, so the train follows the beam's curve.
 const WARM = vec3(1, 0.93, 0.72)
 const CAR_LONG = 40
+const CAR_COUNT = 4
 const TRAIN_LONG = 160
 const TRAIN_FAST = 150
+// Seconds to brake or to pull out, and seconds at the platform.
+const BRAKE = 3
+const HALT = 4.5
 const train = shapes(
-  { count: 6, cover: 0.04 },
-  vertex => {
+  { count: 6, instances: CAR_COUNT, cover: 0.05 },
+  (vertex, instance) => {
     const unit = seen()
     // One run to a slot of 65 seconds, begun up to 25 seconds into it, one way or the other.
     const slot = floor(time / 65)
     const h = mixed(slot, 9, 131)
     const since = time - (slot * 65 + 25 * share(h, 0))
     const way = share(h, 10) > 0.5 ? 1 : -1
-    const gone = since * TRAIN_FAST
+    // The clock the train's place is read from stands still while the train does: it slows through the braking,
+    // stops for the halt, and picks up again. The halt comes when the train's middle is at the station.
+    const reach = (way > 0 ? STATION + 80 : WIDE + 80 - STATION) + TRAIN_LONG * 0.5
+    const brakes = reach / TRAIN_FAST - BRAKE * 0.5
+    const slowing = clamp(since - brakes, 0, BRAKE)
+    const leaving = clamp(since - (brakes + BRAKE + HALT), 0, BRAKE)
+    const clock =
+      min(since, brakes) + slowing - (slowing * slowing) / (2 * BRAKE) + (leaving * leaving) / (2 * BRAKE) +
+      max(since - (brakes + 2 * BRAKE + HALT), 0)
+    const gone = clock * TRAIN_FAST
     const nose = way > 0 ? gone - 80 : WIDE + 80 - gone
     const runs = step(0, since) * step(gone, WIDE + TRAIN_LONG + 240)
+    // This car's middle on the beam, and the beam's slope there.
+    const x = nose - way * (instance + 0.5) * CAR_LONG * railNear(nose)
+    const near = railNear(x)
+    const slope = (railTop(x + 4) - railTop(x - 4)) / 8
+    const ahead = normalize(vec2(1, slope))
     const corner = CORNERS.at(vertex)
-    // The quad reaches from the tail to 60 units ahead of the nose, for the lamp's light.
-    const local = vec2(-55 + corner.x * 115, 6.5 + corner.y * 10.5)
-    const at = vec2(((nose + way * local.x - WIDE * 0.5) * unit + size.x * 0.5) / size.x, ((RAIL + local.y) * unit) / size.y)
+    // The quad reaches 50 units ahead of the car's middle, for the lamp's light, and 22 behind.
+    const local = vec2(14 + corner.x * 36, 6 + corner.y * 10)
+    const world = vec2(vec2(x, railTop(x)) + (ahead * (way * local.x) + vec2(-ahead.y, ahead.x) * local.y) * near)
+    const at = vec2(((world.x - WIDE * 0.5) * unit + size.x * 0.5) / size.x, (world.y * unit) / size.y)
     // Between runs the quad is put away below the window.
-    return { at: vec2(mix(vec2(-3, -3), at * 2 - 1, runs)), a: vec4(local, slot, 0) }
+    return { at: vec2(mix(vec2(-3, -3), at * 2 - 1, runs)), a: vec4(local, instance, near), b: vec4(slot, 0, 0, 0) }
   },
   spot => {
+    // Along the car from its middle, forward counted up; and up from the beam.
     const u = spot.a.x
     const v = spot.a.y
-    // How far behind the nose this point is.
-    const back = -u
-    const within = step(0, back) * step(back, TRAIN_LONG)
-    const along = mod(back, CAR_LONG)
-    // The roof comes down toward the nose and the tail.
-    const roof = 11 * (0.5 + 0.5 * smoothstep(0, 9, back)) * (0.5 + 0.5 * smoothstep(0, 9, TRAIN_LONG - back))
-    const body = within * step(1, along) * step(along, CAR_LONG - 1) * step(0.4, v) * step(v, roof)
+    const first = step(spot.a.z, 0.5)
+    const last = step(CAR_COUNT - 1.5, spot.a.z)
+    // The roof comes down toward the nose of the first car and the tail of the last.
+    const roof = 11 * (1 - 0.5 * first * smoothstep(10, 19, u)) * (1 - 0.5 * last * smoothstep(-10, -19, u))
+    const body = step(-19, u) * step(u, 19) * step(0.4, v) * step(v, roof)
     // Windows in a band, some of them dark.
-    const pane = floor((back - 4) / 4.4)
-    const hw = mixed(pane, spot.a.z, 57)
-    const lit = step(0.2, share(hw, 0))
-    const band =
-      body * step(4.8, v) * step(v, 8.4) * step(4, along) * step(along, CAR_LONG - 4) *
-      step(mod(back - 4, 4.4), 3) * step(8, back) * step(back, TRAIN_LONG - 8)
+    const pane = floor((u + 15.4) / 4.4) + spot.a.z * 9
+    const lit = step(0.2, share(mixed(pane, spot.b.x, 57), 0))
+    const band = body * step(4.8, v) * step(v, 8.4) * step(abs(u), 15.4) * step(mod(u + 15.4, 4.4), 3)
     const stripe = body * step(1.6, v) * step(v, 2.5)
     // The lamp at the nose throws a short cone ahead; the tail has a small pink lamp.
-    const lamp = exp(-((u + 1.5) * (u + 1.5) + (v - 4.5) * (v - 4.5)) / 5)
-    const cone = step(0, u) * exp(-u / 20) * exp(-((v - 4.5) * (v - 4.5)) / (5 + u * 0.5)) * 0.32
-    const tail = exp(-((back - TRAIN_LONG + 1.5) * (back - TRAIN_LONG + 1.5) + (v - 4.5) * (v - 4.5)) / 3)
-    // Behind the words the train is a dim shape.
-    const quiet = 0.3 + 0.7 * marginOf(spot.point.x)
+    const lamp = first * exp(-((u - 18) * (u - 18) + (v - 4.5) * (v - 4.5)) / 5)
+    const cone = first * step(19, u) * exp(-(u - 19) / 20) * exp(-((v - 4.5) * (v - 4.5)) / (5 + (u - 19) * 0.5)) * 0.32
+    const tail = last * exp(-((u + 18) * (u + 18) + (v - 4.5) * (v - 4.5)) / 3)
+    // Behind the words the train is a dim shape, and far off across the middle it is fainter.
+    const quiet = (0.3 + 0.7 * marginOf(spot.point.x)) * (0.5 + 0.5 * spot.a.w)
     const light = vec3(WARM * band * lit * 0.85 + YELLOW * stripe * 0.55 + PALE * (lamp + cone) + MAGENTA * tail * 0.7) * quiet
     return vec4(light + vec3(0.016, 0.022, 0.035) * body, body * 0.94)
   },
 )
 
-// Cars on the two roads: each a pair of small lamps, a pale one before and a pink one behind. A car drives the deck
-// from the picture's edge inward and down the ramp, or up the ramp and out; it fades in and out at both ends. Each
-// row: which road, which way (1 inward, -1 outward), how fast in units a second, and where on its lap it starts.
+// Cars on the roads: each a pair of small lamps, a pale one before and a pink one behind. The left road is a deck
+// with a ramp down to the shore. The right road is the bridge's deck and runs on as the highway, climbing to the
+// left edge behind the near towers, which hide a car as it passes them; out there a car is smaller and fainter.
+// Each row: which road, which way (1 from the road's outer end inward, -1 back), how fast in units a second, and
+// where on its lap it starts.
 const DRIVES = table([
   [0, 1, 27, 0.08],
   [0, 1, 33, 0.55],
@@ -440,32 +484,47 @@ const DRIVES = table([
   [0, -1, 24, 0.78],
   [1, 1, 31, 0.42],
   [1, 1, 25, 0.9],
+  [1, 1, 36, 0.66],
+  [1, 1, 28, 0.2],
   [1, -1, 28, 0.15],
   [1, -1, 34, 0.63],
+  [1, -1, 26, 0.36],
+  [1, -1, 31, 0.88],
 ])
-const DRIVE_COUNT = 8
-const RAMP = 70
+const DRIVE_COUNT = 12
 const cars = shapes(
   { count: 6, instances: DRIVE_COUNT, cover: 0.01 },
   (vertex, instance) => {
     const drive = DRIVES.at(instance)
     const road = ROADS.at(drive.x)
+    const end = ROAD_ENDS.at(drive.x)
     const unit = seen()
-    // A lap is the deck, the ramp, and a pause out of sight.
-    const lap = road.z + RAMP + 90
+    // A lap is the deck, what comes after it, and a pause out of sight.
+    const whole = road.z + end.x + end.z
+    const lap = whole + 90
     const turn = mod(drive.w * lap + time * drive.z, lap)
     const gone = drive.y > 0 ? turn : lap - turn
-    const down = clamp((gone - road.z) / RAMP, 0, 1)
+    // On the highway a car climbs; on the ramp it comes down to the shore.
+    const climbed = clamp((gone - road.z) / max(end.x, 1), 0, 1) * step(0.5, end.x)
+    const down = clamp((gone - road.z - end.x) / max(end.z, 1), 0, 1) * step(0.5, end.z)
     const x = road.x + road.y * gone
-    // The inward lane lies a little nearer than the outward one.
-    const y = road.w + 2.4 - down * (road.w - SHORE) + (drive.y > 0 ? 0 : 1.6)
-    const shown = smoothstep(4, 30, gone) * (1 - smoothstep(road.z + 40, road.z + RAMP - 4, gone))
+    // The lane toward the road's inner end lies a little nearer than the other.
+    const y = road.w + climbed * (end.y - road.w) - down * (road.w - SHORE) + 2.4 + (drive.y > 0 ? 0 : 1.6)
+    // A car on the highway dims as it passes behind a near tower.
+    let hidden = 0
+    for (let i = 0; i < TOWER_COUNT; i++) {
+      const tower = TOWERS.at(i)
+      hidden = max(hidden, smoothstep(tower.x - 5, tower.x + 2, x) * smoothstep(tower.y + 5, tower.y - 2, x) * step(y, tower.z))
+    }
+    const far = smoothstep(0, 0.25, climbed)
+    const shown = smoothstep(4, 30, gone) * (1 - smoothstep(whole - 30, whole - 4, gone)) * (1 - hidden * far)
     const corner = CORNERS.at(vertex)
     const local = vec2(corner.x * 12, corner.y * 4)
     // Which way the car faces in the picture.
     const way = road.y * drive.y
-    const at = vec2(((x + way * local.x - WIDE * 0.5) * unit + size.x * 0.5) / size.x, ((y + local.y) * unit) / size.y)
-    return { at: vec2(at * 2 - 1), a: vec4(local, shown, 0) }
+    const big = 1 - 0.3 * far
+    const at = vec2(((x + way * local.x * big - WIDE * 0.5) * unit + size.x * 0.5) / size.x, ((y + local.y * big) * unit) / size.y)
+    return { at: vec2(at * 2 - 1), a: vec4(local, shown * (1 - 0.35 * far), 0) }
   },
   spot => {
     const u = spot.a.x
