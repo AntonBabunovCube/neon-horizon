@@ -16,9 +16,8 @@ const H = 1000
 // Where the water begins: what stands lower is under it.
 const SHORE = 944
 // How much darker the whole picture is than it is drawn: a share of black laid over everything, 0 for none. The one
-// number to turn for a darker or a lighter backdrop; nothing of the drawing changes with it. 0.245 keeps the picture
-// as bright on the whole as it was at 0.2 before the panels threw light about them and the tall tower was built.
-const DIM = 0.245
+// number to turn for a darker or a lighter backdrop; nothing of the drawing changes with it.
+const DIM = 0.2
 
 const INK = {
   cyan: '#00F0FF',
@@ -82,9 +81,15 @@ const STRIP_INKS = [['cyan', 4], ['yellow', 3], ['magenta', 4], ['violet', 3], [
 const WINDOW_INKS = [['cyan', 34], ['pale', 12], ['warm', 30], ['yellow', 5], ['magenta', 8], ['violet', 7], ['blue', 4]]
 const FRONT_INKS = [['cyan', 3], ['magenta', 4], ['violet', 4], ['blue', 3], ['warm', 2]]
 
-// The two sides are not alike. The left stands higher and begins nearer the middle; the right is lower and begins
-// further out, so there is open water before it, where the bridge stands.
-const LEAN = { left: { rise: 1.14, from: -0.04 }, right: { rise: 0.8, from: 0.17 } }
+// The picture is made for a wide, low window with a panel at each side, as well as for a plain one. Such a window
+// shows the picture's lower two thirds only (it is fitted to the window's width and kept at its bottom edge), and of
+// those only two strips beside the column of text: about x 240 to 530 at the left and 960 to 1250 at the right, or
+// 1140 to 1600 where the right panel is shut. So nothing stands higher than about 640, and what the eye should find
+// stands in those strips: the tall tower and the station at the left, the bridge, the tower with the column of light
+// and a hologram at the right.
+// The two sides are not alike. The left stands higher and begins nearer the middle; the right is a little lower,
+// behind the bridge.
+const LEAN = { left: { rise: 1.14, from: -0.04 }, right: { rise: 1, from: 0 } }
 /** How high the skyline stands at x, from the bottom: low in the middle, rising to both sides. */
 function profile(x, { base, rise, from, pow }) {
   const lean = x < W / 2 ? LEAN.left : LEAN.right
@@ -96,10 +101,10 @@ function profile(x, { base, rise, from, pow }) {
 const side = x => Math.abs(x - W / 2)
 
 const LAYERS = {
-  far: { base: 150, rise: 250, from: 0, pow: 1.3, w: [20, 46], gap: 0, jit: [0.72, 1.2], fill: '#12232F', cap: 540 },
-  mid: { base: 112, rise: 430, from: 0.06, pow: 1.15, w: [26, 60], gap: 0.2, jit: [0.68, 1.22], fill: '#0C1622', cap: 660 },
-  fore: { base: 92, rise: 520, from: 0.12, pow: 1.1, w: [30, 72], gap: 0.3, jit: [0.6, 1.2], fill: '#080C16', cap: 700 },
-  near: { base: 74, rise: 600, from: 0.2, pow: 1.12, w: [40, 96], gap: 0.5, jit: [0.55, 1.14], fill: '#05070B', cap: 730 },
+  far: { base: 150, rise: 200, from: 0, pow: 1.3, w: [20, 46], gap: 0, jit: [0.72, 1.2], fill: '#12232F', cap: 440 },
+  mid: { base: 112, rise: 330, from: 0.06, pow: 1.15, w: [26, 60], gap: 0.2, jit: [0.68, 1.22], fill: '#0C1622', cap: 510 },
+  fore: { base: 92, rise: 400, from: 0.12, pow: 1.1, w: [30, 72], gap: 0.3, jit: [0.6, 1.2], fill: '#080C16', cap: 545 },
+  near: { base: 74, rise: 460, from: 0.2, pow: 1.12, w: [40, 96], gap: 0.5, jit: [0.55, 1.14], fill: '#05070B', cap: 570 },
 }
 
 /** One layer's buildings, each a list of blocks { x, w, top } (top from the bottom) and a few extras. */
@@ -512,15 +517,15 @@ windows('mid', mid)
 windows('fore', fore)
 windows('near', near)
 
-// The great towers: three at the left and two lower ones at the right, behind the others, so tall that their tops
+// The great towers: four at the left and three lower ones at the right, behind the others, so tall that their tops
 // are lost in the haze. Each carries a column of panels one over another, and lines of light up its edges.
 let megaShape = ''
 const megaEdges = bag()
 {
-  for (const [half, reach, tall] of [[-1, R(0.3, 0.35), 0.82], [-1, R(0.74, 0.79), 1], [-1, R(0.9, 0.96), 0.92], [1, R(0.62, 0.7), 0.76], [1, R(0.86, 0.94), 0.84]]) {
+  for (const [half, reach, tall] of [[-1, R(0.3, 0.35), 0.82], [-1, R(0.62, 0.66), 0.96], [-1, R(0.76, 0.8), 1], [-1, R(0.9, 0.96), 0.92], [1, R(0.5, 0.56), 0.9], [1, R(0.66, 0.72), 0.8], [1, R(0.86, 0.94), 0.86]]) {
     const w = R(46, 78)
     const x = W / 2 + half * reach * (W / 2) - w / 2
-    const top = clamp((430 + reach * R(420, 560)) * tall, 470, 930)
+    const top = clamp((430 + reach * R(420, 560)) * tall * 0.72, 400, 640)
     megaShape += `M${f0(x)} ${H}V${f0(H - top)}h${f0(w)}V${H}z`
     // A crown: a narrower block or two spires.
     megaShape += chance(0.5)
@@ -545,7 +550,7 @@ const megaEdges = bag()
 // The one tower that stands over all the others: left of the middle, nearer than the great towers and not lost in
 // the haze. A shaft that steps in twice, a crown of three masts, ribs of light down its front, lines of light up its
 // edges, and a column of large panels. What stands before it hides its foot.
-const LEAD = { x: 372, w: 118, top: 770 }
+const LEAD = { x: 372, w: 118, top: 480 }
 const leadAds = adSet()
 let leadShape = ''
 let leadRibs = ''
@@ -554,25 +559,25 @@ const leadEdges = bag()
 const leadBeacons = []
 {
   const { x, w, top } = LEAD
-  const steps = [[x, w, top], [x + 17, w - 34, top + 68], [x + 36, w - 72, top + 104]]
+  const steps = [[x, w, top], [x + 17, w - 34, top + 54], [x + 36, w - 72, top + 84]]
   for (const [sx, sw, st] of steps) leadShape += `M${f0(sx)} ${H}V${f0(H - st)}h${f0(sw)}V${H}z`
-  for (const [at, tall] of [[0.34, 64], [0.5, 96], [0.66, 46]]) {
-    leadShape += `M${f(x + w * at - 1.2)} ${f0(H - top - 104)}v${-tall}h2.4v${tall}z`
-    leadBeacons.push({ x: x + w * at, y: H - top - 104 - tall, tone: tall > 90 ? 'magenta' : 'yellow' })
+  for (const [at, tall] of [[0.34, 34], [0.5, 54], [0.66, 24]]) {
+    leadShape += `M${f(x + w * at - 1.2)} ${f0(H - top - 84)}v${-tall}h2.4v${tall}z`
+    leadBeacons.push({ x: x + w * at, y: H - top - 84 - tall, tone: tall > 50 ? 'magenta' : 'yellow' })
   }
   // Ribs down the two outer thirds of the front; the middle third carries the panels.
   for (let rx = x + 5; rx < x + w - 4; rx += 5.5) {
     if (rx > x + w * 0.24 && rx < x + w * 0.76) continue
-    leadRibs += `M${f(rx)} ${f0(H - top + 8)}V${H - 300}`
+    leadRibs += `M${f(rx)} ${f0(H - top + 8)}V${H - 285}`
   }
   for (const [sx, sw, st] of steps) leadBands += `M${f0(sx + 2)} ${f(H - st + 1.2)}h${f0(sw - 4)}`
   leadEdges('cyan', `M${f(x + 0.9)} ${f0(H - top + 2)}V${H - 280}M${f(x + w - 0.9)} ${f0(H - top + 2)}V${H - 280}`)
   leadEdges('magenta', `M${f(x + w * 0.22)} ${f0(H - top + 14)}V${H - 330}M${f(x + w * 0.78)} ${f0(H - top + 14)}V${H - 330}`)
-  leadEdges('yellow', `M${f(x + 18.5)} ${f0(H - top - 62)}V${f0(H - top - 4)}M${f(x + w - 18.5)} ${f0(H - top - 62)}V${f0(H - top - 4)}`)
+  leadEdges('yellow', `M${f(x + 18.5)} ${f0(H - top - 50)}V${f0(H - top - 4)}M${f(x + w - 18.5)} ${f0(H - top - 50)}V${f0(H - top - 4)}`)
   const pw = w * 0.46
   let y = H - top + 22
-  while (y < H - 330) {
-    const ph = chance(0.5) ? R(84, 132) : R(44, 70)
+  while (y < H - 320) {
+    const ph = chance(0.5) ? R(64, 92) : R(36, 56)
     panel(leadAds, x + (w - pw) / 2, y, pw, ph, pick(AD_INKS), chance(0.3))
     y += ph + R(5, 8)
   }
@@ -630,7 +635,7 @@ for (const name of ['fore', 'near']) {
 
 // A tower that sends a column of light into the sky, at the right: the second thing the eye finds, after the tall
 // tower at the left.
-const SHAFT = { x: 1368, w: 34, top: 560 }
+const SHAFT = { x: 1128, w: 34, top: 425 }
 const shaftTower =
   `M${SHAFT.x} ${H}V${H - SHAFT.top}h${SHAFT.w}V${H}zM${SHAFT.x + 6} ${H - SHAFT.top}v-22h${SHAFT.w - 12}v22z` +
   `M${SHAFT.x + 12} ${H - SHAFT.top - 22}v-14h${SHAFT.w - 24}v14z`
@@ -774,12 +779,12 @@ let holoTowers = ''
 let holoFrames = ''
 for (const half of [-1, 1]) {
   // They keep clear of the tower that stands over all, at the left, and of the bridge's pier, at the right.
-  for (const [from, to] of half < 0 ? [[0.7, 0.74], [0.87, 0.91]] : [[0.5, 0.54], [0.61, 0.65], [0.86, 0.9]]) {
+  for (const [from, to] of half < 0 ? [[0.7, 0.74], [0.87, 0.91]] : [[0.5, 0.52], [0.7, 0.74], [0.88, 0.92]]) {
     for (let tries = 0; tries < 12; tries++) {
       const w = R(50, 76)
       const h = w * R(1.5, 2.2)
       const x = W / 2 + half * R(from, to) * (W / 2) - w / 2
-      const y = H - R(360, 560)
+      const y = H - R(330, 480)
       const made = { x, y, w, h }
       if (x < 12 || x + w > W - 12 || overlaps(made, [...signs, ...holos], 10)) continue
       const kind = holos.length % 3
@@ -795,7 +800,7 @@ for (const half of [-1, 1]) {
 
 // The bridge, at the right, over the open water before the towers: one pier of two legs that lean together, and stays
 // from its top down to the deck at both sides. Its deck is the right road. Where the pier stands, how high its top is.
-const BRIDGE = { x: 1076, top: 430 }
+const BRIDGE = { x: 1040, top: 400 }
 
 // A raised road at each side, low over the water: a deck on piers with a row of small yellow lamps. Cars drive on
 // it where the shader plays, so the shader is told where each deck runs.

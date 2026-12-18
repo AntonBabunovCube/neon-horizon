@@ -50,6 +50,10 @@ Ein Shader spielt über dem Standbild: feiner Regen, kleine Lichter, die zwische
 - Gelb-Puls: sagt Claude „merged", leuchtet die Skyline etwa drei Sekunden gelb auf.
 - Kein Ton.
 
+## Für welches Fenster
+
+Das Bild wird auf die Fensterbreite eingepasst und am unteren Rand gehalten. Ein breites, flaches Fenster zeigt deshalb nur die unteren zwei Drittel, und mit Seitenleiste und rechtem Panel nur zwei Streifen neben der Textspalte. Darauf ist der Aufbau ausgelegt: Nichts ragt höher als etwa 640 von 1000 Einheiten, und die Blickpunkte stehen in diesen Streifen – links der hohe Turm mit der Station, rechts Brücke, Lichtsäule und ein Hologramm. In einem höheren Fenster ist darüber einfach mehr Himmel.
+
 ## Was es braucht
 
 Eine Claude-Desktop-App und ein Claude Code, die Backdrops und Shader zeichnen, und ein dunkles Fenster: das Theme ist nur für dunkel gemacht und stellt die Session darauf.
@@ -68,7 +72,7 @@ Es liest von Claudes Antworten nur, ob das Wort „merged" vorkommt, und behält
 
 ## Ändern
 
-- `node tools/generate.mjs` zeichnet das Standbild neu (`hooks/still.ts`) und schreibt die Tabellen der Türme und Schilder in `hooks/scene.ts`. Farben, Dichte und Höhen stehen oben in der Datei, ebenso `DIM`: wie viel dunkler das ganze Bild liegt (derzeit 0.245, also knapp ein Viertel dunkler; 0 = wie gezeichnet).
+- `node tools/generate.mjs` zeichnet das Standbild neu (`hooks/still.ts`) und schreibt die Tabellen der Türme und Schilder in `hooks/scene.ts`. Farben, Dichte und Höhen stehen oben in der Datei, ebenso `DIM`: wie viel dunkler das ganze Bild liegt (derzeit 0.2, also ein Fünftel dunkler; 0 = wie gezeichnet).
 - `hooks/scene.ts` ist der Shader, `hooks/register.tsx` setzt das Theme und kennt den Befehl.
 - Jede `id` im SVG braucht einen Bindestrich (`n-sky`), sonst entfernt die App sie stillschweigend. Das SVG muss deutlich unter 131.072 Zeichen bleiben.
 - Der Pfad des Shaders steht als Zeichenkette direkt im `Shader`-Element; nur so findet Claude Code die Datei.
