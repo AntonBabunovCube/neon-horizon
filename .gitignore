@@ -1,0 +1,11 @@
+# Written by Claude Code when it loads the plugin: the API's types and the names of the MCP tools connected on this machine.
+.claude-plugin/types/
+.mcpb-cache/
+
+# The operating system's and editors' own files.
+.DS_Store
+*~
+*.swp
+*.log
+
+node_modules/

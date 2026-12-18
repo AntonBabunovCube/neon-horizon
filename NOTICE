@@ -1,0 +1,9 @@
+Neon Horizon
+
+This plugin was written by copying from and changing the "theme-examples" plugin
+(Copyright Anthropic, PBC; Apache License 2.0), which is published to be read,
+copied and changed. The way a backdrop is set and drawn, the measure of the text
+column in the shader, and the test for the word "merged" follow that plugin.
+
+The picture, its made-up script and its shader are this plugin's own. It holds no
+artwork, logo, typeface or name of any game, film or company.

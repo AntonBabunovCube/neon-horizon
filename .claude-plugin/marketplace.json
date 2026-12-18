@@ -1,0 +1,22 @@
+{
+  "name": "neon-horizon",
+  "owner": {
+    "name": "AntonBabunovCube"
+  },
+  "metadata": {
+    "description": "Marketplace for the Neon Horizon backdrop theme.",
+    "version": "0.1.0"
+  },
+  "plugins": [
+    {
+      "name": "neon-horizon",
+      "source": "./",
+      "description": "Neon Horizon: a distant neon skyline at night behind the chat in the desktop app, on in every session. /neon turns it on, /neon off turns it off.",
+      "version": "0.1.0",
+      "license": "Apache-2.0",
+      "category": "fun",
+      "homepage": "https://github.com/AntonBabunovCube/neon-horizon",
+      "repository": "https://github.com/AntonBabunovCube/neon-horizon"
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "name": "neon-horizon",
+  "version": "0.1.0",
+  "description": "Neon Horizon: a distant neon skyline at night behind the chat in the desktop app, on in every session. /neon turns it on, /neon off turns it off.",
+  "license": "Apache-2.0",
+  "author": {
+    "name": "AntonBabunovCube"
+  },
+  "repository": "https://github.com/AntonBabunovCube/neon-horizon"
+}
