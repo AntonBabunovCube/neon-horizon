@@ -16,8 +16,9 @@ const H = 1000
 // Where the water begins: what stands lower is under it.
 const SHORE = 944
 // How much darker the whole picture is than it is drawn: a share of black laid over everything, 0 for none. The one
-// number to turn for a darker or a lighter backdrop; nothing of the drawing changes with it.
-const DIM = 0.2
+// number to turn for a darker or a lighter backdrop; nothing of the drawing changes with it. 0.22 keeps the picture
+// as bright on the whole as it was at 0.2 before the panels threw light on the fronts and the haze about them.
+const DIM = 0.22
 
 const INK = {
   cyan: '#00F0FF',
@@ -75,7 +76,7 @@ const bag = () => {
 
 // What the panels, the signs, the strips and the lit fronts are colored: magenta and violet are as much the city's
 // colors as cyan, and yellow is the accent that is never missing.
-const AD_INKS = [['cyan', 3], ['teal', 1], ['yellow', 4], ['magenta', 6], ['violet', 5], ['blue', 2]]
+const AD_INKS = [['cyan', 3], ['teal', 1], ['yellow', 6], ['magenta', 6], ['violet', 5], ['blue', 2]]
 const SIGN_INKS = [['cyan', 3], ['yellow', 3], ['magenta', 4], ['violet', 2]]
 const STRIP_INKS = [['cyan', 4], ['yellow', 3], ['magenta', 4], ['violet', 3], ['blue', 2]]
 const WINDOW_INKS = [['cyan', 34], ['pale', 12], ['warm', 30], ['yellow', 5], ['magenta', 8], ['violet', 7], ['blue', 4]]
@@ -90,8 +91,8 @@ function profile(x, { base, rise, from, pow }) {
 const side = x => Math.abs(x - W / 2)
 
 const LAYERS = {
-  far: { base: 150, rise: 250, from: 0, pow: 1.3, w: [20, 46], gap: 0, jit: [0.72, 1.2], fill: '#101A2E', cap: 540 },
-  mid: { base: 112, rise: 430, from: 0.06, pow: 1.15, w: [26, 60], gap: 0.2, jit: [0.68, 1.22], fill: '#0B1120', cap: 660 },
+  far: { base: 150, rise: 250, from: 0, pow: 1.3, w: [20, 46], gap: 0, jit: [0.72, 1.2], fill: '#12232F', cap: 540 },
+  mid: { base: 112, rise: 430, from: 0.06, pow: 1.15, w: [26, 60], gap: 0.2, jit: [0.68, 1.22], fill: '#0C1622', cap: 660 },
   fore: { base: 92, rise: 520, from: 0.12, pow: 1.1, w: [30, 72], gap: 0.3, jit: [0.6, 1.2], fill: '#080C16', cap: 700 },
   near: { base: 74, rise: 600, from: 0.2, pow: 1.12, w: [40, 96], gap: 0.5, jit: [0.55, 1.14], fill: '#05070B', cap: 730 },
 }
@@ -156,8 +157,8 @@ function silhouette(list) {
 
 // Windows are dashed lines: one stroke per lit run of a floor, the dashes its windows.
 const WINDOWS = {
-  far: { sw: 1.2, on: 1.3, off: 2.5, floor: 5.6, lit: 0.15, pad: 2.5, n: f0, glow: 0.42 },
-  mid: { sw: 1.7, on: 1.9, off: 2.2, floor: 6.4, lit: 0.26, pad: 3, n: f0, glow: 0.6 },
+  far: { sw: 1.2, on: 1.3, off: 2.5, floor: 5.6, lit: 0.15, pad: 2.5, n: f0, glow: 0.3 },
+  mid: { sw: 1.7, on: 1.9, off: 2.2, floor: 6.4, lit: 0.26, pad: 3, n: f0, glow: 0.48 },
   fore: { sw: 2.1, on: 2.4, off: 2.6, floor: 7.8, lit: 0.3, pad: 4, n: f, glow: 0.74 },
   near: { sw: 2.5, on: 2.9, off: 3.2, floor: 9.4, lit: 0.26, pad: 5, n: f, glow: 0.86 },
 }
@@ -269,120 +270,194 @@ function sign(x, top, count, gw, tall, tone) {
   return { x, y, w, h, tone, glyphs, box: box(x, y, w, h) }
 }
 
-/** What an advertising panel shows: an abstract shape of this script's own, as a filled path and a stroked one. */
-function motif(x, y, w, h) {
-  const cx = x + w / 2
+/**
+ * What an advertising panel shows: a field of pattern, as a screen that plays an advertisement does, not a sign with
+ * one picture on it. Stripes, hatching, rows of dots, lines and blocks of the made-up script. `plain` keeps to what
+ * still reads from far away. It answers a filled path, a stroked one with its width, and rows of square dots with
+ * their size.
+ */
+function motif(x, y, w, h, plain = false) {
   const m = Math.min(w, h)
-  const kind = pick([
-    ['sun', 3], ['bars', 3], ['chevrons', 3], ['split', 2], ['rings', 3], ['glyphs', 5], ['wave', 2], ['blocks', 2],
-    ['slashes', 3], ['target', 2],
-  ])
+  const p = m * 0.12
+  let sw = m > 60 ? 3.4 : m > 34 ? 2.2 : 1.3
+  const dot = m > 60 ? 4 : m > 34 ? 2.6 : 1.6
+  const left = x + p
+  const top = y + p
+  const iw = w - 2 * p
+  const ih = h - 2 * p
   let fill = ''
   let line = ''
-  if (kind === 'sun') {
-    // A disc over three bars.
-    const r = m * R(0.2, 0.28)
-    const cy = y + h * 0.36
-    fill += `M${f(cx - r)} ${f(cy)}a${f(r)} ${f(r)} 0 1 0 ${f(2 * r)} 0a${f(r)} ${f(r)} 0 1 0 ${f(-2 * r)} 0z`
-    for (let i = 0; i < 3; i++) fill += box(x + w * 0.16, y + h * (0.66 + i * 0.09), w * (0.68 - i * 0.16), h * 0.035)
-  } else if (kind === 'bars') {
-    // Columns of uneven height, standing on a line.
-    const n = RI(4, 7)
-    const bw = (w * 0.72) / n
-    for (let i = 0; i < n; i++) {
-      const bh = h * R(0.15, 0.62)
-      fill += box(x + w * 0.14 + i * bw, y + h * 0.84 - bh, bw * 0.62, bh)
-    }
-    fill += box(x + w * 0.14, y + h * 0.88, w * 0.72, h * 0.02)
-  } else if (kind === 'chevrons') {
-    const n = RI(3, 4)
-    const up = chance(0.5) ? 1 : -1
-    for (let i = 0; i < n; i++) {
-      const cy = y + h * (0.24 + (i * 0.56) / (n - 1))
-      line += `M${f(x + w * 0.22)} ${f(cy + up * m * 0.12)}L${f(cx)} ${f(cy - up * m * 0.12)}L${f(x + w * 0.78)} ${f(cy + up * m * 0.12)}`
-    }
-  } else if (kind === 'split') {
-    // The panel cut on a slant, one half dark, with a bar across.
-    fill += chance(0.5)
-      ? `M${f(x)} ${f(y + h)}L${f(x + w)} ${f(y + h * R(0.25, 0.6))}V${f(y + h)}z`
-      : `M${f(x)} ${f(y + h * R(0.25, 0.6))}L${f(x + w)} ${f(y + h)}H${f(x)}z`
-    fill += box(x + w * 0.14, y + h * 0.14, w * R(0.3, 0.6), h * 0.04)
-  } else if (kind === 'rings') {
-    const cy = y + h * R(0.4, 0.55)
-    for (let i = 1; i <= 3; i++) {
-      const r = m * 0.13 * i
-      line += `M${f(cx - r)} ${f(cy)}a${f(r)} ${f(r)} 0 1 0 ${f(2 * r)} 0`
-      if (i !== 2) line += `a${f(r)} ${f(r)} 0 1 0 ${f(-2 * r)} 0`
-    }
-  } else if (kind === 'glyphs') {
-    // A word or two of the made-up script, large.
-    const tall = h > w * 1.2
-    const n = RI(2, 3)
-    const gw = tall ? Math.min(w * 0.5, (h * 0.7) / (n * 1.75)) : Math.min((w * 0.76) / (n * 1.42), h * 0.4)
-    const gh = gw * 1.35
-    for (let i = 0; i < n; i++) {
-      line += tall
-        ? glyph(cx - gw / 2, y + h * 0.14 + i * gh * 1.3, gw, gh)
-        : glyph(x + w * 0.12 + i * gw * 1.42, y + (h - gh) / 2, gw, gh)
-    }
-  } else if (kind === 'wave') {
-    const n = RI(4, 6)
-    for (let row = 0; row < 2; row++) {
-      const cy = y + h * (0.38 + row * 0.24)
-      line += `M${f(x + w * 0.12)} ${f(cy)}`
-      for (let i = 1; i <= n; i++) line += `L${f(x + w * (0.12 + (0.76 * i) / n))} ${f(cy + (i % 2 ? -1 : 1) * m * 0.09)}`
-    }
-  } else if (kind === 'slashes') {
-    // Slanted bars across the field, and a dot.
-    const n = RI(3, 5)
-    for (let i = 0; i < n; i++) {
-      const at = y + h * (0.2 + (0.62 * i) / n)
-      line += `M${f(x + w * 0.16)} ${f(at + h * 0.12)}L${f(x + w * 0.84)} ${f(at)}`
-    }
-    const r = m * 0.07
-    fill += `M${f(x + w * 0.74 - r)} ${f(y + h * 0.12)}a${f(r)} ${f(r)} 0 1 0 ${f(2 * r)} 0a${f(r)} ${f(r)} 0 1 0 ${f(-2 * r)} 0z`
-  } else if (kind === 'target') {
-    // A ring with a cross through it.
-    const r = m * 0.26
-    const cy = y + h * 0.5
-    line += `M${f(cx - r)} ${f(cy)}a${f(r)} ${f(r)} 0 1 0 ${f(2 * r)} 0a${f(r)} ${f(r)} 0 1 0 ${f(-2 * r)} 0`
-    line += `M${f(cx - r * 1.5)} ${f(cy)}h${f(r * 3)}M${f(cx)} ${f(cy - r * 1.5)}v${f(r * 3)}`
-  } else {
-    // Blocks on a grid, some missing.
-    const nx = RI(3, 4)
-    const ny = Math.max(3, Math.round((nx * h) / w))
-    const cw = (w * 0.76) / nx
-    const ch = (h * 0.76) / ny
-    for (let i = 0; i < nx; i++) {
-      for (let j = 0; j < ny; j++) {
-        if (chance(0.5)) fill += box(x + w * 0.12 + i * cw, y + h * 0.12 + j * ch, cw * 0.74, ch * 0.74)
+  let rows = ''
+  /** Lines of writing: strokes of uneven length, one under another, as far down as there is room. */
+  const writing = (fromY, most) => {
+    const gap = sw * 3
+    for (let i = 0; i < most && fromY + i * gap < top + ih; i++) {
+      let at = left
+      while (at < left + iw - sw * 2) {
+        const run = Math.min(R(iw * 0.15, iw * 0.6), left + iw - at)
+        line += `M${f(at)} ${f(fromY + i * gap)}h${f(run)}`
+        at += run + sw * R(2, 3.5)
+        if (chance(0.35)) break
       }
     }
   }
-  return { fill, line, sw: m > 60 ? 3.4 : m > 34 ? 2.2 : 1.3 }
+  /** Rows of square dots, each row some runs of them. */
+  const period = dot * 1.8
+  const cols = Math.max(2, Math.floor((iw + dot * 0.8) / period))
+  const dots = (c, run, yy) => {
+    rows += `M${f(left + c * period)} ${f(yy)}h${f(run * period - dot * 0.8)}`
+  }
+  const kind = pick(
+    plain
+      ? [['bands', 3], ['bars', 3], ['hatch', 2], ['matrix', 4], ['halftone', 3], ['split', 2], ['writing', 4], ['glyph', 2]]
+      : [['bands', 3], ['bars', 3], ['hatch', 3], ['matrix', 4], ['halftone', 3], ['script', 4], ['glyph', 3], ['split', 2], ['zigzag', 2], ['frame', 3], ['writing', 3]],
+  )
+  if (kind === 'bands') {
+    // Bands across the field, of uneven depth, some cut short.
+    let yy = top
+    while (yy < top + ih - 1) {
+      const t = Math.min(R(ih * 0.03, ih * 0.12), top + ih - yy)
+      const part = rnd()
+      const bw = part < 0.65 ? iw : iw * R(0.3, 0.8)
+      fill += box(part < 0.85 ? left : left + iw - bw, yy, bw, t)
+      yy += t + R(ih * 0.03, ih * 0.09)
+    }
+  } else if (kind === 'bars') {
+    // Upright bars of uneven width, all of one height, with writing beneath.
+    const tall = ih * R(0.55, 0.75)
+    let xx = left
+    while (xx < left + iw - 0.8) {
+      const t = Math.min(R(iw * 0.03, iw * 0.13), left + iw - xx)
+      fill += box(xx, top, t, tall)
+      xx += t + R(iw * 0.03, iw * 0.08)
+    }
+    writing(top + tall + sw * 2.4, 3)
+  } else if (kind === 'hatch') {
+    // Slanted lines across the whole field, a few left out.
+    const step = m * R(0.13, 0.2)
+    const up = chance(0.5)
+    for (let c = -ih + step; c < iw; c += step) {
+      const x0 = Math.max(c, 0)
+      const y0 = Math.max(-c, 0)
+      const x1 = Math.min(iw, c + ih)
+      const y1 = Math.min(ih, iw - c)
+      if (x1 - x0 < 2 || chance(0.15)) continue
+      line += up
+        ? `M${f(left + x0)} ${f(top + ih - y0)}L${f(left + x1)} ${f(top + ih - y1)}`
+        : `M${f(left + x0)} ${f(top + y0)}L${f(left + x1)} ${f(top + y1)}`
+    }
+  } else if (kind === 'matrix') {
+    // A screen of dots, with gaps.
+    for (let yy = top + dot / 2; yy < top + ih; yy += dot * 1.9) {
+      if (chance(0.18)) continue
+      let c = chance(0.5) ? 0 : RI(0, cols - 1)
+      while (c < cols) {
+        const run = RI(1, cols - c)
+        dots(c, run, yy)
+        c += run + RI(1, 3)
+      }
+    }
+  } else if (kind === 'halftone') {
+    // Dots that thin out from one end of the field to the other.
+    const n = Math.max(2, Math.floor(ih / (dot * 1.9)))
+    const grow = chance(0.5)
+    const right = chance(0.5)
+    for (let i = 0; i < n; i++) {
+      const run = Math.max(1, Math.round((cols * (grow ? i + 1 : n - i)) / n))
+      dots(right ? cols - run : 0, run, top + dot / 2 + i * dot * 1.9)
+    }
+  } else if (kind === 'script') {
+    // A block of the made-up script, in rows.
+    const gw = clamp(iw * 0.2, 4.5, 11)
+    const gh = gw * 1.35
+    sw = gw < 8 ? 1.3 : 2.2
+    const across = Math.max(1, Math.floor((iw + gw * 0.5) / (gw * 1.5)))
+    const down = Math.min(Math.max(1, Math.floor((ih + gh * 0.4) / (gh * 1.4))), Math.ceil(10 / across))
+    for (let i = 0; i < down; i++) {
+      for (let j = 0; j < across; j++) {
+        if (chance(0.82)) line += glyph(left + j * gw * 1.5, top + i * gh * 1.4, gw, gh)
+      }
+    }
+  } else if (kind === 'glyph') {
+    // One glyph, large, with writing beneath.
+    const gw = Math.min(iw * 0.62, ih * 0.4)
+    const gh = gw * 1.35
+    line += glyph(x + (w - gw) / 2, top + ih * 0.04, gw, gh)
+    writing(top + gh + ih * 0.16, 3)
+  } else if (kind === 'split') {
+    // The field cut on a slant, one half dark, with writing in the other.
+    fill += chance(0.5)
+      ? `M${f(x)} ${f(y + h)}L${f(x + w)} ${f(y + h * R(0.3, 0.6))}V${f(y + h)}z`
+      : `M${f(x)} ${f(y + h * R(0.3, 0.6))}L${f(x + w)} ${f(y + h)}H${f(x)}z`
+    writing(top + sw, 2)
+  } else if (kind === 'zigzag') {
+    const n = RI(3, 5)
+    const teeth = RI(4, 7)
+    for (let r = 0; r < n; r++) {
+      const cy = top + ih * (0.14 + (0.72 * r) / (n - 1))
+      line += `M${f(left)} ${f(cy)}`
+      for (let i = 1; i <= teeth; i++) line += `L${f(left + (iw * i) / teeth)} ${f(cy + (i % 2 ? -1 : 1) * ih * 0.045)}`
+    }
+  } else if (kind === 'frame') {
+    // A frame with two corner marks and one glyph in the middle.
+    line += box(left, top, iw, ih)
+    fill += box(left, top, iw * 0.3, ih * 0.06) + box(left + iw * 0.7, top + ih * 0.94, iw * 0.3, ih * 0.06)
+    const gw = Math.min(iw * 0.4, ih * 0.3)
+    line += glyph(x + (w - gw) / 2, y + (h - gw * 1.35) / 2, gw, gw * 1.35)
+  } else {
+    // A heading bar and lines of writing.
+    fill += box(left, top, iw * R(0.3, 0.6), ih * 0.07)
+    writing(top + ih * 0.07 + sw * 2.4, 6)
+  }
+  return { fill, line, sw, rows, dot }
 }
 const WIDTHS = ['1.3', '2.2', '3.4']
+const DOTS = ['1.6', '2.6', '4']
+/** The attributes that make a stroke a row of square dots of that size. */
+const dotted = dot => `stroke-width="${dot}" stroke-dasharray="${dot} ${Math.round(dot * 80) / 100}" stroke-linecap="butt"`
 
 // Advertising panels, gathered by color: the lit fields, what they show, and their edges.
-const adSet = () => ({ panel: bag(), fill: '', lines: bag(), all: '', list: [], darkBox: '', neonBorder: bag(), neonFill: bag(), neonLine: bag() })
+const adSet = () => ({
+  panel: bag(), fades: [], fill: '', lines: bag(), rows: bag(), all: '', list: [],
+  darkBox: '', neonBorder: bag(), neonFill: bag(), neonLine: bag(), neonRows: bag(),
+})
 const ads = adSet()
 const foreAds = adSet()
 const backAds = adSet()
-/** A panel is a lit field with a dark shape on it, or (`isDark`) a dark field with the shape and the border lit. */
-function panel(into, x, y, w, h, tone, isDark = false) {
-  const made = motif(x, y, w, h)
+/**
+ * A panel is a lit field with a dark pattern on it, or (`isDark`) a dark field with the pattern and the border lit.
+ * Four in ten of the lit ones fade from their color into a neighboring one, as the holograms do. `plain`: far away.
+ */
+function panel(into, x, y, w, h, tone, isDark = false, plain = false) {
+  const made = motif(x, y, w, h, plain)
   into.list.push({ x, y, w, h, tone })
   if (isDark) {
     into.darkBox += box(x, y, w, h)
     into.neonBorder(tone, box(x, y, w, h))
     into.neonFill(tone, made.fill)
     into.neonLine(`${tone}|${made.sw}`, made.line)
+    into.neonRows(`${tone}|${made.dot}`, made.rows)
     return
   }
-  into.panel(tone, box(x, y, w, h))
+  // Yellow stays yellow: it is the accent.
+  if (!plain && tone !== 'yellow' && chance(0.45)) into.fades.push({ x, y, w, h, tone })
+  else into.panel(tone, box(x, y, w, h))
   into.all += box(x, y, w, h)
   into.fill += made.fill
   into.lines(`${made.sw}`, made.line)
+  into.rows(`${made.dot}`, made.rows)
+}
+
+// Light that the panels throw on what is about them: a wash down the front beneath each, and a glint along the
+// edges of the tower that carries it, in the panel's color.
+const washes = { fore: [], near: [] }
+const glints = bag()
+function spill(layer, block, lit, tone) {
+  const room = SHORE - 8 - (lit.y + lit.h)
+  if (room > 8) washes[layer].push({ x: lit.x - 3, y: lit.y + lit.h, w: lit.w + 6, h: Math.min(lit.h * 0.9, 76, room), tone })
+  for (const edge of [block.x + 0.7, block.x + block.w - 0.7]) {
+    if (Math.abs(edge - (lit.x + lit.w / 2)) < lit.w / 2 + 28) glints(tone, `M${f(edge)} ${f0(lit.y - 5)}v${f0(lit.h + 12)}`)
+  }
 }
 const overlaps = (one, list, room = 7) =>
   list.some(o => one.x < o.x + o.w + room && o.x < one.x + one.w + room && one.y < o.y + o.h + room && o.y < one.y + one.h + room)
@@ -419,8 +494,8 @@ for (const half of [-1, 1]) {
     const pair = [pick(AD_INKS), pick(AD_INKS)]
     let y = H - top + R(40, 80)
     while (y < H - 250) {
-      const ph = chance(0.3) ? R(70, 130) : R(22, 56)
-      panel(backAds, px, y, pw, ph, chance(0.6) ? pair[0] : pair[1], chance(0.35))
+      const ph = chance(0.45) ? R(70, 140) : R(26, 58)
+      panel(backAds, px, y, pw, ph, chance(0.6) ? pair[0] : pair[1], chance(0.4), true)
       y += ph + R(3, 6)
     }
   }
@@ -498,7 +573,7 @@ for (const [list, set, least] of [[fore, foreAds, 0.5], [near, ads, 0.75]]) {
       for (let n = 0; n < count; n++) {
         for (let tries = 0; tries < 6; tries++) {
           const upright = chance(0.72)
-          const w = Math.min(k.w - 10, upright ? R(22, 46) : R(40, 76))
+          const w = Math.min(k.w - 8, upright ? R(26, 54) : R(46, 86))
           const h = upright ? w * R(1.4, 2.6) : w * R(0.45, 0.7)
           const x = k.x + R(5, k.w - w - 5)
           const top = k.top - R(10, Math.max(12, k.top * 0.55))
@@ -508,6 +583,7 @@ for (const [list, set, least] of [[fore, foreAds, 0.5], [near, ads, 0.75]]) {
           const tone = yellow === 0 ? 'yellow' : pick(AD_INKS)
           if (tone === 'yellow') yellow++
           panel(set, x, H - top, w, h, tone, chance(0.45))
+          spill(set === ads ? 'near' : 'fore', k, made, tone)
           break
         }
       }
@@ -544,7 +620,7 @@ for (const b of mid) {
     const w = Math.min(k.w - 8, R(14, 28))
     const h = w * R(1.2, 2.2)
     const top = k.top - R(8, k.top * 0.4)
-    if (w > 11 && top - h > 130) panel(backAds, k.x + R(4, k.w - w - 4), H - top, w, h, pick(AD_INKS), chance(0.4))
+    if (w > 11 && top - h > 130) panel(backAds, k.x + R(4, k.w - w - 4), H - top, w, h, pick(AD_INKS), chance(0.4), true)
   }
   if (chance(0.2)) {
     const tall = chance(0.6)
@@ -575,6 +651,7 @@ for (const half of [-1, 1]) {
       // The tower that carries it: a dark slab a little wider, with a mast.
       holoTowers += `M${f0(x - 9)} ${H}V${f0(y - 16)}h${f0(w + 18)}V${H}zM${f0(x + w * 0.5 - 1)} ${f0(y - 16)}v-34h2v34z`
       holoFrames += box(x + 3.5, y + 3.5, w - 7, h - 7)
+      spill('near', { x: x - 9, w: w + 18 }, made, ['magenta', 'violet', 'yellow'][kind])
       break
     }
   }
@@ -617,15 +694,18 @@ const adNeon = set =>
     tone =>
       tag(set.neonBorder.of(tone), `stroke="${INK[tone]}" stroke-width="1.1"`) +
       tag(set.neonFill.of(tone), `fill="${INK[tone]}" stroke="none"`) +
-      WIDTHS.map(sw => tag(set.neonLine.of(`${tone}|${sw}`), `stroke="${INK[tone]}" stroke-width="${sw}"`)).join(''),
+      WIDTHS.map(sw => tag(set.neonLine.of(`${tone}|${sw}`), `stroke="${INK[tone]}" stroke-width="${sw}"`)).join('') +
+      DOTS.map(dot => tag(set.neonRows.of(`${tone}|${dot}`), `stroke="${INK[tone]}" ${dotted(dot)}`)).join(''),
   ).join('')
 /** A set's lit panels: the fields, the dark shapes on them, and rows of dark lines over all, as a screen has. */
 const adTags = (set, id) =>
   `<g id="${id}">` +
   TONES.map(tone => tag(set.panel.of(tone), `fill="${INK[tone]}"`)).join('') +
+  set.fades.map(o => `<rect x="${f(o.x)}" y="${f(o.y)}" width="${f(o.w)}" height="${f(o.h)}" fill="url(#n-fade-${o.tone})"/>`).join('') +
   `</g>` +
   tag(set.fill, `fill="${DARK}" opacity=".82"`) +
   set.lines.keys().map(sw => tag(set.lines.of(sw), `fill="none" stroke="${DARK}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" opacity=".82"`)).join('') +
+  DOTS.map(dot => tag(set.rows.of(dot), `fill="none" stroke="${DARK}" ${dotted(dot)} opacity=".82"`)).join('') +
   tag(set.all, `fill="url(#n-led)"`)
 
 // The neon that glows: drawn once sharp, and once more blurred beneath.
@@ -634,12 +714,18 @@ const neon =
   `<g id="n-neon" fill="none" stroke-linecap="round" stroke-linejoin="round">` +
   TONES.map(tone => tag(edges.of(tone), `stroke="${INK[tone]}" stroke-width=".9" opacity=".62"`)).join('') +
   TONES.map(tone => tag(strips.of(tone), `stroke="${INK[tone]}" stroke-width="1.8" opacity=".88"`)).join('') +
+  TONES.map(tone => tag(glints.of(tone), `stroke="${INK[tone]}" stroke-width="1" opacity=".5"`)).join('') +
   SIGN_TONES.map(tone => tag(signPaths(signs, tone, 'box'), `stroke="${INK[tone]}" stroke-width="1.3"`)).join('') +
   SIGN_TONES.map(tone => tag(signPaths(signs, tone, 'glyphs'), `stroke="${tone === 'cyan' ? INK.pale : INK[tone]}" stroke-width="1.5"`)).join('') +
   adNeon(ads) +
   tag(lamps, `stroke="${INK.yellow}" stroke-width="1.9" stroke-dasharray=".1 15" opacity=".9"`) +
   ['pale', 'yellow', 'magenta'].map(tone => tag(dots(beacons.filter(b => b.near && b.tone === tone), 1.5), `fill="${INK[tone]}"`)).join('') +
   `</g>`
+
+const washTags = layer =>
+  washes[layer].map(o => `<rect x="${f0(o.x)}" y="${f0(o.y)}" width="${f0(o.w)}" height="${f0(o.h)}" fill="url(#n-wash-${o.tone})"/>`).join('')
+// What each color fades into, where a lit panel is a fade.
+const FADE_TO = { cyan: 'blue', teal: 'violet', yellow: 'magenta', magenta: 'violet', violet: 'blue', blue: 'cyan', pale: 'cyan', warm: 'yellow' }
 
 // Pools of light in the haze around the signs.
 const pools = signs
@@ -652,7 +738,8 @@ const holoTags =
   holos.map(o => `<rect x="${f0(o.x)}" y="${f0(o.y)}" width="${f0(o.w)}" height="${f0(o.h)}" fill="url(#n-holo-${o.kind})"/>`).join('') +
   `</g>` +
   tag(holos.map(o => o.fill).join(''), `fill="${DARK}" opacity=".7"`) +
-  tag(holos.map(o => o.line).join(''), `fill="none" stroke="${DARK}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" opacity=".7"`) +
+  WIDTHS.map(sw => tag(holos.filter(o => `${o.sw}` === sw).map(o => o.line).join(''), `fill="none" stroke="${DARK}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" opacity=".7"`)).join('') +
+  DOTS.map(dot => tag(holos.filter(o => `${o.dot}` === dot).map(o => o.rows).join(''), `fill="none" stroke="${DARK}" ${dotted(dot)} opacity=".7"`)).join('') +
   tag(holoFrames, `fill="none" stroke="${DARK}" stroke-width="1.2" opacity=".6"`) +
   tag(holos.map(o => box(o.x, o.y, o.w, o.h)).join(''), `fill="url(#n-led)"`)
 
@@ -675,17 +762,23 @@ const svg =
   `<title>Neon Horizon</title>` +
   `<defs>` +
   fade('n-sky', [[0, '#07070B'], [0.5, '#0A0A0F'], [1, '#0C1424']], DOWN) +
-  fade('n-haze', [[0, INK.cyan, 0.19], [0.45, INK.cyan, 0.07], [1, INK.cyan, 0]], UP) +
+  fade('n-haze', [[0, INK.cyan, 0.15], [0.45, INK.cyan, 0.055], [1, INK.cyan, 0]], UP) +
+  // The air between the layers: what stands further back is seen through more of it, so it is paler and nearer to
+  // petrol, most of all low down where the haze lies. Only the towers take this color, never the sky.
+  fade('n-far', [[0, '#152F3A'], [1, '#111F2A']], `gradientUnits="userSpaceOnUse" x1="0" y1="${H}" x2="0" y2="${H - 420}"`) +
+  fade('n-mid', [[0, '#0E1E27'], [1, '#0B141E']], `gradientUnits="userSpaceOnUse" x1="0" y1="${H}" x2="0" y2="${H - 520}"`) +
   fade('n-dusk', [[0, INK.violet, 0.15], [0.5, INK.violet, 0.05], [1, INK.violet, 0]], UP) +
   fade('n-mist', [[0, '#7FE9F5', 0.14], [1, '#7FE9F5', 0]], UP) +
   fade('n-sheet', [[0, INK.pale, 0], [0.5, INK.pale, 0.05], [1, INK.pale, 0]], 'x1="0" y1="0" x2="1" y2="0"') +
   fade('n-fade', [[0.25, '#000'], [0.8, '#fff']], DOWN) +
   // What stands tall is lost in the haze toward its top.
   fade('n-lost', [[0, '#fff', 1], [0.45, '#fff', 0.8], [1, '#fff', 0.1]], `gradientUnits="userSpaceOnUse" x1="0" y1="${H}" x2="0" y2="40"`) +
-  fade('n-mega', [[0, '#0C1426', 1], [1, '#121A33', 0.8]], `gradientUnits="userSpaceOnUse" x1="0" y1="${H}" x2="0" y2="40"`) +
+  fade('n-mega', [[0, '#112933', 1], [0.5, '#101F2B', 1], [1, '#131D31', 0.8]], `gradientUnits="userSpaceOnUse" x1="0" y1="${H}" x2="0" y2="40"`) +
   fade('n-holo-0', [[0, INK.magenta], [1, INK.violet]], DOWN) +
   fade('n-holo-1', [[0, INK.violet], [1, INK.blue]], DOWN) +
   fade('n-holo-2', [[0, INK.yellow], [0.55, INK.magenta], [1, INK.violet]], DOWN) +
+  Object.keys(FADE_TO).map(tone => fade(`n-fade-${tone}`, [[0, INK[tone]], [0.2, INK[tone]], [1, INK[FADE_TO[tone]]]], DOWN)).join('') +
+  ['cyan', 'teal', 'yellow', 'magenta', 'violet', 'blue'].map(tone => fade(`n-wash-${tone}`, [[0, INK[tone], 0.2], [1, INK[tone], 0]], DOWN)).join('') +
   fade('n-deep', [[0, '#05070D', 0.86], [1, '#03040A', 0.97]], DOWN) +
   glow('n-dome', INK.cyan, 0.15, dome) +
   glow('n-dome-m', INK.magenta, 0.13, dome) +
@@ -701,6 +794,8 @@ const svg =
   `<pattern id="n-led" width="4" height="3.2" patternUnits="userSpaceOnUse"><rect width="4" height="1.1" fill="#000" opacity=".3"/></pattern>` +
   `<filter id="n-blur" x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur stdDeviation="5"/></filter>` +
   `<filter id="n-bloom" x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur stdDeviation="16"/></filter>` +
+  // The wide light a lit field throws on the fronts beside it and into the haze.
+  `<filter id="n-spill" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="40"/></filter>` +
   `<pattern id="n-ripple" width="23" height="5" patternUnits="userSpaceOnUse"><rect width="15" height="1.3" fill="#03040A" opacity=".7"/><rect x="9" y="2.6" width="14" height="1" fill="#03040A" opacity=".5"/></pattern>` +
   `<filter id="n-smear" x="-5%" y="-20%" width="110%" height="140%"><feGaussianBlur stdDeviation="1.6 9"/></filter>` +
   `</defs>` +
@@ -716,7 +811,7 @@ const svg =
   `<ellipse cx="40" cy="1000" rx="300" ry="560" fill="url(#n-dome-m)"/>` +
   `<ellipse cx="1130" cy="1000" rx="520" ry="230" fill="url(#n-dawn)"/>` +
   `<ellipse cx="330" cy="1000" rx="360" ry="170" fill="url(#n-dawn)"/>` +
-  tag(silhouette(far), `fill="${LAYERS.far.fill}"`) +
+  tag(silhouette(far), `fill="url(#n-far)"`) +
   windowTags('far') +
   // The great towers, fading upward, with their columns of panels.
   `<g mask="url(#n-high)">` +
@@ -725,10 +820,10 @@ const svg =
   `</g>` +
   `<rect y="440" width="${W}" height="560" fill="url(#n-haze)"/>` +
   `<rect y="380" width="${W}" height="620" fill="url(#n-dusk)"/>` +
-  tag(silhouette(mid), `fill="${LAYERS.mid.fill}"`) +
+  tag(silhouette(mid), `fill="url(#n-mid)"`) +
   windowTags('mid') +
   tag(dimEdges, `fill="none" stroke="${INK.cyan}" stroke-width=".8" opacity=".3"`) +
-  `<g mask="url(#n-high)" opacity=".55">` +
+  `<g mask="url(#n-high)" opacity=".45">` +
   `<use href="#n-back-ads" filter="url(#n-bloom)" opacity=".8"/>` +
   adTags(backAds, 'n-back-ads') +
   tag(backAds.darkBox, `fill="#05080E" opacity=".9"`) +
@@ -743,7 +838,9 @@ const svg =
   tag(holoTowers, `fill="#0A0F1C"`) +
   tag(silhouette(fore), `fill="${LAYERS.fore.fill}"`) +
   windowTags('fore') +
-  `<g opacity=".78">` +
+  washTags('fore') +
+  `<g opacity=".7">` +
+  `<use href="#n-fore-ads" filter="url(#n-spill)" opacity=".3"/>` +
   `<use href="#n-fore-ads" filter="url(#n-bloom)" opacity=".7"/>` +
   `<g opacity=".7">${adTags(foreAds, 'n-fore-ads')}</g>` +
   tag(foreAds.darkBox, `fill="#05080E" opacity=".9"`) +
@@ -756,10 +853,13 @@ const svg =
   windowTags('near') +
   tag(stilts, `fill="none" stroke="#0A0E16" stroke-width="1.6"`) +
   pools +
+  washTags('near') +
+  `<use href="#n-holos" filter="url(#n-spill)" opacity=".36"/>` +
+  `<use href="#n-ads" filter="url(#n-spill)" opacity=".36"/>` +
   `<use href="#n-holos" filter="url(#n-bloom)" opacity=".6"/>` +
-  `<g opacity=".5">${holoTags}</g>` +
+  `<g opacity=".46">${holoTags}</g>` +
   `<use href="#n-ads" filter="url(#n-bloom)" opacity=".7"/>` +
-  `<g opacity=".68">${adTags(ads, 'n-ads')}</g>` +
+  `<g opacity=".56">${adTags(ads, 'n-ads')}</g>` +
   tag(signs.map(s => s.box).join('') + ads.darkBox, `fill="#04070B" opacity=".92"`) +
   `<use href="#n-neon" filter="url(#n-blur)"/>` +
   neon +

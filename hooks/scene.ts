@@ -66,27 +66,23 @@ const TOWERS = table([
 ])
 const TOWER_COUNT = 26
 const SIGNS = table([
-  [222, 385, 20, 78],
-  [287, 217, 21, 63],
-  [383, 285, 41, 28],
-  [1540, 408, 26, 78],
-  [1333, 401, 19, 76],
-  [1469, 298, 22, 67],
-  [1219, 133, 24, 73],
-  [200, 233, 24, 37],
-  [164, 328, 37, 63],
-  [147, 198, 31, 47],
-  [237, 127, 43, 89],
-  [449, 133, 37, 54],
-  [496, 132, 46, 31],
-  [1496, 441, 33, 74],
-  [1496, 239, 22, 46],
-  [1351, 232, 24, 43],
-  [1428, 353, 30, 69],
-  [1422, 265, 35, 74],
-  [1256, 315, 35, 71],
+  [302, 362, 35, 24],
+  [499, 196, 31, 21],
+  [1479, 597, 73, 27],
+  [1416, 487, 36, 25],
+  [1191, 203, 40, 27],
+  [168, 411, 31, 66],
+  [236, 165, 44, 63],
+  [495, 125, 48, 34],
+  [1497, 456, 47, 91],
+  [1497, 338, 28, 60],
+  [1348, 284, 36, 18],
+  [1247, 236, 33, 65],
+  [1254, 127, 33, 70],
+  [1192, 151, 40, 27],
+  [1114, 130, 70, 33],
 ])
-const SIGN_COUNT = 19
+const SIGN_COUNT = 15
 // </tables>
 
 // Numbers from cells: an integer mix, and ten bits of it as a number from 0 to 1.
@@ -229,8 +225,8 @@ const city = picture(p => {
   const under = vec2(p.uv.x, mix(p.uv.y, 1 - p.uv.y, flip))
   const still = scene.sample(under).rgb
   const bright = dot(still, WEIGH)
-  // What counts as a lamp. The Svg is laid a fifth darker than it is drawn (DIM in tools/generate.mjs), and these two
-  // marks are set for that.
+  // What counts as a lamp. The Svg is laid about a fifth darker than it is drawn (DIM in tools/generate.mjs), and
+  // these two marks are set for that.
   const lamp = smoothstep(0.08, 0.29, bright)
   // Haze lies low over the city and thins upward.
   const low = 1 - smoothstep(60, 640, y)
