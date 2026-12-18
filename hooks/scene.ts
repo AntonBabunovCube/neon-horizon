@@ -39,70 +39,77 @@ const live = values({ pulse: [0, 1] })
 
 // <tables> written by tools/generate.mjs
 const TOWERS = table([
-  [-30, 47, 492],
-  [47, 120, 309],
-  [62, 104, 339],
-  [68, 99, 371],
-  [120, 192, 424],
-  [130, 182, 459],
-  [139, 174, 500],
-  [201, 258, 452],
-  [258, 308, 252],
-  [268, 298, 270],
-  [273, 293, 294],
-  [275, 290, 331],
-  [308, 390, 307],
-  [390, 450, 268],
-  [456, 549, 205],
-  [473, 532, 232],
-  [482, 523, 251],
-  [490, 516, 282],
-  [1070, 1148, 169],
-  [1148, 1241, 221],
-  [1248, 1292, 323],
-  [1255, 1285, 366],
-  [1260, 1280, 390],
-  [1264, 1277, 436],
-  [1292, 1378, 214],
-  [1386, 1438, 477],
-  [1405, 1433, 548],
-  [1421, 1431, 610],
-  [1454, 1501, 570],
-  [1469, 1490, 600],
-  [1501, 1588, 522],
-  [1523, 1585, 600],
-  [1588, 1668, 424],
+  [-30, 29, 219],
+  [29, 76, 230],
+  [42, 72, 272],
+  [76, 122, 307],
+  [128, 183, 274],
+  [183, 229, 227],
+  [190, 222, 254],
+  [196, 215, 282],
+  [199, 213, 301],
+  [240, 293, 233],
+  [259, 289, 284],
+  [293, 334, 213],
+  [297, 317, 237],
+  [339, 385, 156],
+  [392, 422, 141],
+  [401, 420, 164],
+  [430, 471, 196],
+  [475, 507, 167],
+  [520, 533, 145],
+  [535, 585, 147],
+  [538, 561, 175],
+  [540, 548, 189],
+  [1132, 1164, 185],
+  [1184, 1209, 144],
+  [1221, 1249, 144],
+  [1281, 1312, 159],
+  [1318, 1366, 257],
+  [1366, 1418, 160],
+  [1418, 1452, 146],
+  [1455, 1498, 161],
+  [1498, 1538, 286],
+  [1538, 1574, 326],
+  [1542, 1568, 370],
+  [1583, 1634, 252],
 ])
-const TOWER_COUNT = 33
+const TOWER_COUNT = 34
 const SIGNS = table([
-  [467, 212, 68, 25],
-  [1395, 408, 38, 26],
-  [1237, 133, 18, 71],
-  [1175, 227, 58, 28],
-  [129, 347, 56, 35],
-  [315, 124, 36, 62],
-  [261, 135, 42, 24],
-  [1464, 370, 31, 66],
-  [1549, 372, 33, 64],
-  [1390, 204, 44, 20],
-  [1253, 248, 36, 16],
-  [1192, 127, 29, 43],
+  [89, 256, 27, 18],
+  [142, 167, 25, 17],
+  [228, 164, 16, 50],
+  [1167, 124, 21, 14],
+  [144, 141, 30, 20],
+  [248, 182, 29, 17],
+  [32, 117, 30, 15],
+  [31, 140, 42, 20],
+  [191, 165, 31, 17],
+  [296, 171, 35, 24],
+  [479, 127, 16, 30],
+  [351, 105, 23, 40],
+  [394, 113, 25, 11],
+  [1508, 234, 20, 43],
+  [1506, 136, 28, 66],
+  [1320, 217, 43, 26],
+  [1135, 146, 26, 18],
+  [1462, 111, 19, 35],
 ])
-const SIGN_COUNT = 12
+const SIGN_COUNT = 18
 const ROADS = table([
-  [-10, 1, 573, 106],
-  [1610, -1, 802, 110],
+  [-10, 1, 577, 97],
+  [1610, -1, 802, 95],
 ])
 const ROAD_ENDS = table([
   [0, 0, 70],
-  [818, 176, 0],
+  [818, 150, 0],
 ])
-const RAIL_SIDE = 256
-const RAIL_MID = 190
+const RAIL_SIDE = 206
+const RAIL_MID = 156
 const RAIL_AT = 860
 const RAIL_FLAT = 60
 const RAIL_RISE = 280
-const STATION = 431
+const STATION = 425
 const SHORE = 56
 // </tables>
 
@@ -324,6 +331,9 @@ const city = picture(p => {
   light = vec3(light + YELLOW * (bright * 1.35 * lamp + 0.1 * low) * pulse)
   veil = veil + (1 - veil) * 0.55 * lamp * pulse
 
+  // Behind the column of text the city runs on, but dimmed, so the words stay easy to read.
+  veil = veil + (1 - veil) * 0.4 * (1 - margin)
+
   // Scan lines: a fine dimming every three points, and one faint bar that rolls up the window.
   const lines = 0.5 + 0.5 * cos(q.y * 2.0944)
   veil = veil + (1 - veil) * 0.07 * lines * (0.5 + 0.5 * margin)
@@ -398,7 +408,8 @@ const railEase = (x: number) => {
   return t * t * (3 - 2 * t)
 }
 const railTop = (x: number) => RAIL_MID + (RAIL_SIDE - RAIL_MID) * railEase(x)
-const railNear = (x: number) => 0.5 + 0.5 * railEase(x)
+// The train is small beside the towers of so wide a view: three quarters of its own measure at the sides.
+const railNear = (x: number) => 0.75 * (0.5 + 0.5 * railEase(x))
 
 // The train. Every 40 to 90 seconds one runs along the beam from one side of the picture to the other: four cars
 // with lit windows, a lamp at the nose and a small one at the tail. It brakes into the station at the tall tower,
@@ -423,7 +434,7 @@ const train = shapes(
     const way = share(h, 10) > 0.5 ? 1 : -1
     // The clock the train's place is read from stands still while the train does: it slows through the braking,
     // stops for the halt, and picks up again. The halt comes when the train's middle is at the station.
-    const reach = (way > 0 ? STATION + 80 : WIDE + 80 - STATION) + TRAIN_LONG * 0.5
+    const reach = (way > 0 ? STATION + 80 : WIDE + 80 - STATION) + TRAIN_LONG * 0.5 * railNear(STATION)
     const brakes = reach / TRAIN_FAST - BRAKE * 0.5
     const slowing = clamp(since - brakes, 0, BRAKE)
     const leaving = clamp(since - (brakes + BRAKE + HALT), 0, BRAKE)
@@ -465,7 +476,7 @@ const train = shapes(
     const cone = first * step(19, u) * exp(-(u - 19) / 20) * exp(-((v - 4.5) * (v - 4.5)) / (5 + (u - 19) * 0.5)) * 0.32
     const tail = last * exp(-((u + 18) * (u + 18) + (v - 4.5) * (v - 4.5)) / 3)
     // Behind the words the train is a dim shape, and far off across the middle it is fainter.
-    const quiet = (0.3 + 0.7 * marginOf(spot.point.x)) * (0.5 + 0.5 * spot.a.w)
+    const quiet = (0.3 + 0.7 * marginOf(spot.point.x)) * (0.4 + 0.8 * spot.a.w)
     const light = vec3(WARM * band * lit * 0.85 + YELLOW * stripe * 0.55 + PALE * (lamp + cone) + MAGENTA * tail * 0.7) * quiet
     return vec4(light + vec3(0.016, 0.022, 0.035) * body, body * 0.94)
   },

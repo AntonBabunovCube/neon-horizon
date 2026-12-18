@@ -1,6 +1,6 @@
 # Neon Horizon
 
-Ein Backdrop-Theme für die Claude-Desktop-App (Code-Tab): eine ferne Neon-Skyline bei Nacht hinter dem Chat. Türme, Reklameflächen und Schilder mit erfundenen Glyphen in Cyan, Magenta, Violett und Gelb stehen an beiden Seiten: links höher und dichter mit einem Turm, der alle überragt, rechts niedriger hinter einer Schrägseilbrücke und mit einem Turm, der eine Lichtsäule in den Himmel schickt. Davor schwingt eine Monorail-Trasse durchs Bild, mit einer Station am hohen Turm; von der Brücke führt eine Hochstraße nach links hinauf. Mitte und Himmel bleiben dunkel, damit der Text ruhig lesbar ist. Standardmäßig in jeder Session an.
+Ein Backdrop-Theme für die Claude-Desktop-App (Code-Tab): das weite Panorama einer Neon-Stadt bei Nacht hinter dem Chat. Sechs Schichten von Türmen stehen hintereinander im Dunst, mit Reklameflächen und Schildern in erfundenen Glyphen, in Cyan, Magenta, Violett und Gelb. Links überragt ein Turm die anderen, mit einer Station der Monorail; rechts stehen eine Schrägseilbrücke und ein Turm, der eine Lichtsäule in den Himmel schickt. Die Stadt läuft hinter dem Text weiter, dort niedriger und abgedunkelt; der Himmel bleibt dunkel. Standardmäßig in jeder Session an.
 
 Die Farbstimmung ist von Cyberpunk-Stadtbildern inspiriert. Alles im Bild ist eigene Zeichnung aus `tools/generate.mjs`: keine Screenshots, Logos, Schriften oder Namen aus einem Spiel, Film oder von einer Firma.
 
@@ -52,7 +52,7 @@ Ein Shader spielt über dem Standbild: feiner Regen, kleine Lichter, die zwische
 
 ## Für welches Fenster
 
-Das Bild wird auf die Fensterbreite eingepasst und am unteren Rand gehalten. Ein breites, flaches Fenster zeigt deshalb nur die unteren zwei Drittel, und mit Seitenleiste und rechtem Panel nur zwei Streifen neben der Textspalte. Darauf ist der Aufbau ausgelegt: Nichts ragt höher als etwa 640 von 1000 Einheiten, und die Blickpunkte stehen in diesen Streifen – links der hohe Turm mit der Station, rechts Brücke, Lichtsäule und ein Hologramm. In einem höheren Fenster ist darüber einfach mehr Himmel.
+Das Bild wird auf die Fensterbreite eingepasst und am unteren Rand gehalten. Ein breites, flaches Fenster zeigt deshalb nur die unteren zwei Drittel, und mit Seitenleiste und rechtem Panel nur zwei Streifen neben der Textspalte. Darauf ist der Aufbau ausgelegt: Die Stadt füllt etwa die untere Hälfte dessen, was ein solches Fenster zeigt, und die Blickpunkte stehen in diesen Streifen – links der hohe Turm mit der Station, rechts Brücke, Lichtsäule und ein Hologramm. In einem höheren Fenster ist darüber einfach mehr Himmel.
 
 ## Was es braucht
 
