@@ -41,10 +41,17 @@ claude plugin install neon-horizon@neon-horizon --scope user
 
 ## Was sich bewegt
 
-Ein Shader spielt über dem Standbild: feiner Regen, kleine Lichter, die zwischen den Türmen fliegen, Fenster und Bildschirme, die langsam atmen, ziehender Dunst und feine Scanlines. Hinter der Textspalte ist alles gedämpft.
+Ein Shader spielt über dem Standbild. Hinter der Textspalte ist alles gedämpft und die Stadt zusätzlich abgedunkelt.
 
-- Zug: alle 40 bis 90 Sekunden fährt ein Zug mit beleuchteten Fenstern über die Monorail-Trasse von einer Seite zur anderen. Er bremst in die Station am hohen Turm, hält dort ein paar Sekunden und fährt wieder an; über der Mitte ist er weiter weg, also kleiner und blasser.
+- Wetter und Licht: feiner Regen, ziehender Dunst, feine Scanlines, Fenster und Bildschirme, die langsam atmen.
+- Reklame: Auf einigen Bildschirmen läuft das Motiv langsam nach oben oder zur Seite durch, andere wechseln alle neun Sekunden ihr Bild.
+- Suchscheinwerfer: drei dünne Lichtkegel schwenken langsam von den Spitzen hoher Türme.
+- Blinklichter: Lampen auf Masten, Landedecks, Kränen, dem hohen Turm und der Brücke blinken, jede in ihrem Takt.
+- Dampf: steigt von einigen Dächern auf.
+- Wasser: Die Spiegelung der Lichter schwankt.
+- Züge: etwa jede halbe Minute fährt ein Zug mit beleuchteten Fenstern über die Monorail-Trasse, abwechselnd in beide Richtungen. Er bremst in die Station am hohen Turm, hält ein paar Sekunden und fährt wieder an; über der Mitte ist er weiter weg, also kleiner und blasser.
 - Autos: auf der linken Straße, über die Brücke und weiter die Hochstraße hinauf fahren Autos als kleine Lichtpaare, vorn hell, hinten pink. Auf der Hochstraße verschwinden sie hinter den nahen Türmen.
+- Fluglichter: sechzehn kleine Lichter ziehen auf mehreren Höhen zwischen den Türmen durch.
 - Zeiger: Wo sich der Zeiger bewegt, zieht er eine gelbe Neonlinie hinter sich her: eine glatte Kurve mit hellem Kern am Kopf, die nach hinten dünner wird und in knapp zwei Sekunden ausblendet. Schnelle Striche leuchten kräftiger, ein ruhender Zeiger zeichnet nichts. Dazu kommt ein kaum sichtbarer Cyan-Schein um den Zeiger. Ein Klick tut nichts.
 - Glitch: alle 30 bis 60 Sekunden bricht ein Schild für etwa eine Drittelsekunde in Rot und Pink auf.
 - Gelb-Puls: sagt Claude „merged", leuchtet die Skyline etwa drei Sekunden gelb auf.
@@ -58,7 +65,7 @@ Das Bild wird auf die Fensterbreite eingepasst und am unteren Rand gehalten. Ein
 
 Eine Claude-Desktop-App und ein Claude Code, die Backdrops und Shader zeichnen, und ein dunkles Fenster: das Theme ist nur für dunkel gemacht und stellt die Session darauf.
 
-Wo kein Shader spielt (reduzierte Bewegung im System, keine GPU-Beschleunigung, ältere App), zeigt sich das Standbild allein. Es ist ein fertiges Bild; Regen, Fluglichter, Zug, Autos, Zeigerspur, Glitch und Gelb-Puls gibt es dann nicht; Trasse und Straßen sind im Standbild zu sehen.
+Wo kein Shader spielt (reduzierte Bewegung im System, keine GPU-Beschleunigung, ältere App), zeigt sich das Standbild allein. Es ist ein fertiges Bild; Alles, was sich bewegt, gibt es dann nicht; Trasse, Station, Brücke und Straßen sind im Standbild zu sehen.
 
 ## Bekannte Grenzen
 

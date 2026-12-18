@@ -585,12 +585,14 @@ windows('near', near)
 // are lost in the haze. Each carries a column of panels one over another, and lines of light up its edges.
 let megaShape = ''
 const megaEdges = bag()
+const megaTops = []
 {
   for (const [half, reach, tall] of [[-1, R(0.3, 0.35), 0.82], [-1, R(0.62, 0.66), 0.96], [-1, R(0.76, 0.8), 1], [-1, R(0.9, 0.96), 0.92], [1, R(0.5, 0.56), 0.9], [1, R(0.66, 0.72), 0.8], [1, R(0.86, 0.94), 0.86]]) {
     const w = R(28, 46)
     const x = W / 2 + half * reach * (W / 2) - w / 2
     const top = clamp((330 + reach * R(260, 360)) * tall, 330, 560)
     megaShape += `M${f0(x)} ${H}V${f0(H - top)}h${f0(w)}V${H}z`
+    megaTops.push([Math.round(x + w / 2), Math.round(top)])
     // A crown: a narrower block or two spires.
     megaShape += chance(0.5)
       ? `M${f0(x + w * 0.3)} ${f0(H - top)}v-28h${f0(w * 0.4)}v28z`
@@ -1231,12 +1233,46 @@ for (const b of near) {
   }
 }
 // The holograms are left out: a glitch stays a small patch.
+// What moves where the shader plays, and has to be told where the picture has it.
+// Screens whose picture runs or changes: the near panels, the holograms and the tall tower's upper panels, but only
+// those that nothing drawn later crosses (the monorail's beam, the station, the bridge and its stays, the roads).
+const clear = o => {
+  const low = H - o.y - o.h
+  const high = H - o.y
+  const beam = Math.max(railTop(o.x), railTop(o.x + o.w))
+  if (low < beam + 22 && high > Math.min(railTop(o.x), railTop(o.x + o.w)) - 6) return false
+  if (o.x + o.w > BRIDGE.x - 200 && o.x < BRIDGE.x + 200 && low < BRIDGE.top) return false
+  return low > 128 && o.w >= 12 && o.h >= 12
+}
+const screenRows = [...ads.list, ...holos, ...leadAds.list.filter(o => H - o.y - o.h > 300)]
+  .filter(clear)
+  .slice(0, 40)
+  .map(o => [Math.round(o.x), Math.round(H - o.y - o.h), Math.round(o.w), Math.round(o.h)])
+// Search lights: on three of the great towers, one in each strip beside the text and one far right.
+const beamRows = [megaTops[1], megaTops[4], megaTops[6]].map(([x, top], i) => [x, top, i * 2.1])
+// Lamps that blink: on masts, landing decks, cranes, the tall tower and the bridge. Each: where, and its color
+// (0 pale, 1 yellow, 2 magenta).
+const tones3 = { pale: 0, yellow: 1, magenta: 2 }
+const blinkRows = [...beacons.filter(o => o.near), ...leadBeacons, ...pads, { x: BRIDGE.x, y: H - BRIDGE.top - 23, tone: 'yellow' }]
+  .filter(o => o.y > 330)
+  .slice(0, 30)
+  .map(o => [Math.round(o.x), Math.round(H - o.y), tones3[o.tone] ?? 0])
+// Roofs that steam: a handful of the nearer towers, spread across the picture.
+const ventRows = []
+for (const b of fore) {
+  const at = b.x + b.w / 2
+  if (b.top > 120 && b.top < 250 && !b.gate && ventRows.every(row => Math.abs(row[0] - at) > 190)) ventRows.push([Math.round(at), Math.round(b.top)])
+}
 const signRows = [...signs, ...ads.list].map(s => [Math.round(s.x), Math.round(H - s.y - s.h), Math.round(s.w), Math.round(s.h)])
 const rows = list => list.map(row => `  [${row.join(', ')}],`).join('\n')
 const tables =
   `// <tables> written by tools/generate.mjs\n` +
   `const TOWERS = table([\n${rows(towerRows)}\n])\nconst TOWER_COUNT = ${towerRows.length}\n` +
   `const SIGNS = table([\n${rows(signRows)}\n])\nconst SIGN_COUNT = ${signRows.length}\n` +
+  `const SCREENS = table([\n${rows(screenRows)}\n])\nconst SCREEN_COUNT = ${screenRows.length}\n` +
+  `const BEAMS = table([\n${rows(beamRows)}\n])\nconst BEAM_COUNT = ${beamRows.length}\n` +
+  `const BLINKS = table([\n${rows(blinkRows)}\n])\nconst BLINK_COUNT = ${blinkRows.length}\n` +
+  `const VENTS = table([\n${rows(ventRows.slice(0, 7))}\n])\nconst VENT_COUNT = ${Math.min(ventRows.length, 7)}\n` +
   `const ROADS = table([\n${rows(roads)}\n])\nconst ROAD_ENDS = table([\n${rows(roadEnds)}\n])\n` +
   `const RAIL_SIDE = ${RAIL.side}\nconst RAIL_MID = ${RAIL.mid}\nconst RAIL_AT = ${RAIL.at}\nconst RAIL_FLAT = ${RAIL.flat}\nconst RAIL_RISE = ${RAIL.rise}\n` +
   `const STATION = ${STATION}\nconst SHORE = ${H - SHORE}\n` +
