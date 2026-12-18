@@ -24,12 +24,42 @@ const BACKDROP: ThemeSetArgs = {
   backdrop: { scene: SCENE, glass: { blur: 16, tint: '#0B1220', opacity: 0.6 } },
   overrideColorScheme: 'dark',
 }
-// The app's own colors, to go with the picture: its grays turned blue-black, its accent cyan, its warning the
-// picture's yellow. As restrained as the app's own dark look, only no longer neutral gray. For a dark window alone.
-// They are the whole app's, so every panel and tab beside the conversation takes them. Read from the design system
+// The app's own colors, to go with the picture, in two strengths. They are the whole app's, so the side bar and
+// every panel and tab beside the conversation take them. For a dark window alone. Worked out from the design system
 // by make-colors.js, which is copied from the plugin-authoring skill and left as it is.
-const COLORS = makeColors({
+// Strong, the one that stands unless the person chose otherwise: the surfaces in the blue-black of the glass, the
+// lines and frames in cyan (the lightest gray, which the app draws its borders and hover fills from, is a cyan),
+// what is active or picked out in yellow, magenta for the rare accent. Red and green keep their meaning.
+const STRONG = makeColors({
   label: 'Neon Horizon',
+  only: 'dark',
+  roles: {
+    // The design system sets a role's lightness and would turn this yellow to mustard where it is text: the two
+    // stops it draws accent text from are given, so what is picked out is the picture's own yellow.
+    accent: { seed: '#F5E50A', stops: { 250: '#F7EA2A', 300: '#EBDD12' } },
+    danger: '#FF4D6A',
+    success: '#2EE6A6',
+    warning: '#FF9F1C',
+    pro: '#F0389E',
+  },
+  dark: {
+    gray: {
+      anchors: {
+        'surface-0': '#070B14',
+        'surface-1': '#0B1220',
+        'surface-2': '#0E1728',
+        'surface-3': '#111C30',
+        'text-primary': '#E4F6FB',
+        'text-secondary': '#AFCBD8',
+        'text-muted': '#86A3B4',
+      },
+      stops: { 0: '#8DF4FF' },
+    },
+  },
+})
+// Soft: as restrained as the app's own dark look, only blue-black where that is neutral gray, with a cyan accent.
+const SOFT = makeColors({
+  label: 'Neon Horizon, soft',
   only: 'dark',
   roles: { accent: '#19D3E6', danger: '#FF5370', success: '#3DDC97', warning: '#F2D024', pro: '#9A5CF5' },
   dark: {
@@ -46,11 +76,19 @@ const COLORS = makeColors({
     },
   },
 })
-// A palette the desktop app would refuse whole is not sent: the backdrop goes without it.
-const ARE_COLORS_FIT = !COLORS.problems.some(line => line.startsWith("Desktop won't paint"))
-// Holds 'off' where the person turned the app's colors off and kept the backdrop; absent, they are on.
+/** A palette the desktop app would refuse whole is not sent: the backdrop goes without it. */
+const isFit = (made: { problems: string[] }): boolean => !made.problems.some(line => line.startsWith("Desktop won't paint"))
+// Holds 'soft' or 'off' where the person chose the softer colors or the app's own; absent, the strong ones stand.
 const COLORS_KEY = 'colors'
-const ALT = 'Neon Horizon: a distant neon skyline at night, rising at both sides, under a dark sky with fine rain'
+const ALT = 'Neon Horizon: a wide view of a neon city at night, six layers of towers in the haze, under a dark sky with fine rain'
+
+/** The palette that goes with the backdrop now, or none: the person's choice, where the app would paint it. */
+async function paletteOf($: EngineInterface): Promise<ThemeSetArgs['colors']> {
+  const choice = await $.store.get(COLORS_KEY)
+  const made = choice === 'off' ? undefined : choice === 'soft' ? SOFT : STRONG
+
+  return made !== undefined && isFit(made) ? made.theme : undefined
+}
 
 // Whether this load set the theme. The module's own variables start over on a reload, and session.start sets it again.
 let isShown = false
@@ -123,8 +161,8 @@ async function follow($: EngineInterface, isAsked = false): Promise<{ isWanted: 
 
   if (wanted) {
     // A set names the whole theme: the colors go in the same set as the backdrop, or they are gone.
-    const withColors = ARE_COLORS_FIT && (await $.store.get(COLORS_KEY)) !== 'off'
-    const set = await $.theme.set(withColors ? { ...BACKDROP, colors: COLORS.theme } : BACKDROP)
+    const colors = await paletteOf($)
+    const set = await $.theme.set(colors === undefined ? BACKDROP : { ...BACKDROP, colors })
 
     isShown = true
 
@@ -180,7 +218,7 @@ const HELP =
   `/${COMMAND} schaltet Neon Horizon überall ein, /${COMMAND} off überall aus. ` +
   `Mit "session" dahinter gilt es nur für diese Session: /${COMMAND} off session, /${COMMAND} on session. ` +
   `/${COMMAND} pulse löst den Gelb-Puls aus, /${COMMAND} pulse off schaltet den automatischen Puls bei "merged" ab. ` +
-  `/${COMMAND} colors off lässt der App ihre eigenen Farben und behält das Bild, /${COMMAND} colors on färbt sie wieder passend. ` +
+  `/${COMMAND} colors strong färbt die App kräftig passend zum Bild (Standard), /${COMMAND} colors soft zurückhaltend, /${COMMAND} colors off lässt ihr die eigenen Farben. ` +
   `/${COMMAND} status sagt, was gilt.`
 
 async function command($: EngineInterface, args: string): Promise<string> {
@@ -241,15 +279,24 @@ async function command($: EngineInterface, args: string): Promise<string> {
         await $.store.set(COLORS_KEY, 'off')
         await follow($)
 
-        return `Die App hat wieder ihre eigenen Farben, das Bild bleibt. /${COMMAND} colors on färbt sie wieder passend.`
+        return `Die App hat wieder ihre eigenen Farben, das Bild bleibt. /${COMMAND} colors strong oder /${COMMAND} colors soft färbt sie wieder passend.`
       }
-      case 'colors on': {
+      case 'colors soft': {
+        await $.store.set(COLORS_KEY, 'soft')
+        await follow($)
+
+        return isFit(SOFT)
+          ? `App-Farben zurückhaltend: Flächen blauschwarz, Akzent cyan. /${COMMAND} colors strong ist die kräftigere Stufe.`
+          : 'Diese Palette würde von der App nicht gezeichnet, deshalb bleibt es bei ihren eigenen Farben.'
+      }
+      case 'colors on':
+      case 'colors strong': {
         await $.store.delete(COLORS_KEY)
         await follow($)
 
-        return ARE_COLORS_FIT
-          ? 'Die Farben der App passen wieder zum Bild: Flächen blauschwarz, Akzente cyan.'
-          : 'Die Palette würde von dieser App nicht gezeichnet, deshalb bleibt es bei ihren eigenen Farben.'
+        return isFit(STRONG)
+          ? `App-Farben kräftig: Flächen blauschwarz, Linien cyan, Aktives gelb. /${COMMAND} colors soft ist die zurückhaltende Stufe.`
+          : 'Diese Palette würde von der App nicht gezeichnet, deshalb bleibt es bei ihren eigenen Farben.'
       }
       case 'status': {
         const key = await sessionKey($)
@@ -260,7 +307,7 @@ async function command($: EngineInterface, args: string): Promise<string> {
           `Überall: ${everywhere ? 'an' : 'aus'}. ` +
           `Diese Session: ${own === 'on' ? 'an (eigene Wahl)' : own === 'off' ? 'aus (eigene Wahl)' : 'folgt der Einstellung für überall'}. ` +
           `Gelb-Puls bei "merged": ${(await pulsesByItself($)) ? 'an' : 'aus'}. ` +
-          `App-Farben: ${(await $.store.get(COLORS_KEY)) !== 'off' ? 'passend zum Bild' : 'die eigenen der App'}.`
+          `App-Farben: ${{ off: 'die eigenen der App', soft: 'passend, zurückhaltend' }[String(await $.store.get(COLORS_KEY))] ?? 'passend, kräftig'}.`
         )
       }
       default:

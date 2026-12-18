@@ -37,7 +37,7 @@ claude plugin install neon-horizon@neon-horizon --scope user
 - `/neon off session` schaltet es nur in dieser Session aus, `/neon on session` nur hier ein.
 - `/neon pulse` löst den Gelb-Puls von Hand aus.
 - `/neon pulse off` schaltet den automatischen Gelb-Puls ab, `/neon pulse on` wieder ein.
-- `/neon colors off` lässt der App ihre eigenen Farben und behält das Bild, `/neon colors on` färbt sie wieder passend.
+- `/neon colors strong` färbt die App kräftig passend zum Bild (Standard), `/neon colors soft` zurückhaltend, `/neon colors off` lässt ihr die eigenen Farben und behält das Bild.
 - `/neon status` sagt, was gilt.
 
 ## Was sich bewegt
@@ -60,9 +60,13 @@ Ein Shader spielt über dem Standbild. Hinter der Textspalte ist alles gedämpft
 
 ## Farben der App
 
-Zum Bild gehört eine Palette für die App selbst: Die neutralen Grautöne der Seitenleiste, der Panels und Tabs werden blauschwarz, Akzente cyan, Warnungen im Gelb des Bildes; Rot, Grün und Violett behalten ihre Bedeutung. Die Palette gilt für die ganze App, also für jeden Tab rechts, und nur für ein dunkles Fenster. Sie ist so zurückhaltend wie das eigene dunkle Aussehen der App. `/neon colors off` nimmt sie zurück, ohne das Bild zu ändern.
+Zum Bild gehört eine Palette für die App selbst, in zwei Stärken. Sie gilt für die ganze App, also für die Seitenleiste und jeden Tab rechts, und nur für ein dunkles Fenster.
 
-Die Palette wird von `hooks/make-colors.js` aus wenigen Farben berechnet. Diese Datei stammt unverändert aus der Plugin-Anleitung von Claude Code; nach einem Update von Claude Code sollte sie neu kopiert werden.
+- Kräftig (`/neon colors strong`, der Standard): Flächen im Blauschwarz des Milchglases, Trennlinien und Rahmen cyan getönt, Aktives und Hervorgehobenes gelb, Magenta als seltener Akzent. Rot und Grün behalten ihre Bedeutung.
+- Zurückhaltend (`/neon colors soft`): so ruhig wie das eigene dunkle Aussehen der App, nur blauschwarz statt neutralgrau, mit Cyan als Akzent.
+- `/neon colors off` nimmt die Palette zurück, ohne das Bild zu ändern.
+
+Die Palette wird von `hooks/make-colors.js` aus wenigen Farben berechnet; das Designsystem der App legt dabei die Helligkeit fest, deshalb sind gelbe Schaltflächen eher senfgelb als neongelb. Die Datei stammt unverändert aus der Plugin-Anleitung von Claude Code; nach einem Update von Claude Code sollte sie neu kopiert werden.
 
 ## Für welches Fenster
 
@@ -82,7 +86,7 @@ Wo kein Shader spielt (reduzierte Bewegung im System, keine GPU-Beschleunigung, 
 
 ## Was es nicht tut
 
-Es liest von Claudes Antworten nur, ob das Wort „merged" vorkommt, und behält nichts davon. Es speichert vier Dinge: ob das Theme überall aus ist, die eigene Wahl einer Session unter deren Id (für die 200 Sessions, die zuletzt gewählt haben), ob der automatische Gelb-Puls aus ist und ob die App-Farben aus sind. Um Sessions zu unterscheiden, liest es eine Umgebungsvariable, die Id der Desktop-App für die Session. Die Position des Zeigers bekommt das Plugin nie; die App gibt sie direkt dem Shader. Es sendet nichts irgendwohin.
+Es liest von Claudes Antworten nur, ob das Wort „merged" vorkommt, und behält nichts davon. Es speichert vier Dinge: ob das Theme überall aus ist, die eigene Wahl einer Session unter deren Id (für die 200 Sessions, die zuletzt gewählt haben), ob der automatische Gelb-Puls aus ist und welche App-Farben gewählt sind. Um Sessions zu unterscheiden, liest es eine Umgebungsvariable, die Id der Desktop-App für die Session. Die Position des Zeigers bekommt das Plugin nie; die App gibt sie direkt dem Shader. Es sendet nichts irgendwohin.
 
 ## Ändern
 

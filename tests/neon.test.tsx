@@ -88,20 +88,24 @@ test('/neon off session keeps the choice for everywhere', async ($, on) => {
   expect((await $.command.run(typed('status'))).text).toMatch(/Überall: an\. Diese Session: aus/)
 })
 
-test('/neon colors off sets the theme again and keeps the choice', async ($, on) => {
+test('/neon colors soft, off and strong each set the theme again and keep the choice', async ($, on) => {
   const seen = engine(on)
 
   await $.session.start(START)
-  await $.command.run(typed('colors off'))
+  expect((await $.command.run(typed('status'))).text).toMatch(/App-Farben: passend, kräftig/)
 
+  await $.command.run(typed('colors soft'))
   expect(seen.sets).toBe(2)
+  expect((await $.command.run(typed('status'))).text).toMatch(/App-Farben: passend, zurückhaltend/)
+
+  await $.command.run(typed('colors off'))
+  expect(seen.sets).toBe(3)
   expect(seen.clears).toBe(0)
   expect((await $.command.run(typed('status'))).text).toMatch(/App-Farben: die eigenen der App/)
 
-  await $.command.run(typed('colors on'))
-
-  expect(seen.sets).toBe(3)
-  expect((await $.command.run(typed('status'))).text).toMatch(/App-Farben: passend zum Bild/)
+  await $.command.run(typed('colors strong'))
+  expect(seen.sets).toBe(4)
+  expect((await $.command.run(typed('status'))).text).toMatch(/App-Farben: passend, kräftig/)
 })
 
 test('/neon pulse asks the backdrop to be drawn again, and once more when the pulse ends', async ($, on) => {
