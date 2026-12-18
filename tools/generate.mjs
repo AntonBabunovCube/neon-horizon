@@ -657,9 +657,12 @@ for (const half of [-1, 1]) {
   }
 }
 
-// A raised track at each side, low over the water: a deck on piers with a row of small yellow lamps.
+// A raised road at each side, low over the water: a deck on piers with a row of small yellow lamps. Cars drive on
+// it where the shader plays, so the shader is told where each deck runs.
 let track = ''
 let lamps = ''
+let kerbs = ''
+const roads = []
 for (const half of [-1, 1]) {
   const from = half < 0 ? -10 : W + 10
   const to = W / 2 + half * R(230, 290)
@@ -671,6 +674,20 @@ for (const half of [-1, 1]) {
   // The deck ends in a ramp down toward the middle.
   track += half < 0 ? `M${f0(right)} ${f0(y)}l70 ${f0(SHORE - y)}h-12l-58 ${f0(y + 5 - SHORE)}z` : `M${f0(left)} ${f0(y)}l-70 ${f0(SHORE - y)}h12l58 ${f0(y + 5 - SHORE)}z`
   lamps += `M${f0(left + 6)} ${f(y - 1.6)}H${f0(right - 6)}`
+  kerbs += `M${f0(left)} ${f(y + 0.4)}H${f0(right)}`
+  // Where the deck begins outside the picture, which way it runs inward, how long it is, how high its top stands.
+  roads.push([from, -half, Math.round(right - left), Math.round(H - y)])
+}
+
+// The monorail: one beam across the whole picture, before everything else, on slender piers that stand in the
+// water. A train runs on it now and then where the shader plays. How high its top stands, from the bottom:
+const RAIL = 252
+let rail = `M-10 ${H - RAIL}H${W + 10}v4.5H-10z`
+let railLamps = ''
+for (let x = 70; x < W; x += 162) {
+  // A pier with a head under the beam, and a lamp at the head.
+  rail += `M${x - 2.5} ${H - RAIL + 4.5}h5V${H}h-5zM${x - 9} ${H - RAIL + 4.5}h18v3h-18z`
+  railLamps += `M${x} ${f(H - RAIL + 9)}h.1`
 }
 
 const signPaths = (list, tone, key) => list.filter(s => s.tone === tone).map(s => s[key]).join('')
@@ -719,6 +736,7 @@ const neon =
   SIGN_TONES.map(tone => tag(signPaths(signs, tone, 'glyphs'), `stroke="${tone === 'cyan' ? INK.pale : INK[tone]}" stroke-width="1.5"`)).join('') +
   adNeon(ads) +
   tag(lamps, `stroke="${INK.yellow}" stroke-width="1.9" stroke-dasharray=".1 15" opacity=".9"`) +
+  tag(railLamps, `stroke="${INK.pale}" stroke-width="2.2" opacity=".85"`) +
   ['pale', 'yellow', 'magenta'].map(tone => tag(dots(beacons.filter(b => b.near && b.tone === tone), 1.5), `fill="${INK[tone]}"`)).join('') +
   `</g>`
 
@@ -864,6 +882,9 @@ const svg =
   `<use href="#n-neon" filter="url(#n-blur)"/>` +
   neon +
   tag(track, `fill="#04060A"`) +
+  tag(kerbs, `fill="none" stroke="#1E4350" stroke-width=".9"`) +
+  tag(rail, `fill="#04060A"`) +
+  `<rect x="-10" y="${H - RAIL - 0.5}" width="${W + 20}" height="1" fill="${INK.cyan}" opacity=".28"/>` +
   // The water: dark, with the lights above it drawn again upside down, squeezed and smeared.
   `<rect y="${SHORE}" width="${W}" height="${H - SHORE}" fill="url(#n-deep)"/>` +
   `<g mask="url(#n-wet)"><g transform="matrix(1 0 0 -.45 0 ${f(SHORE * 1.45)})" filter="url(#n-smear)" opacity=".38">` +
@@ -875,7 +896,8 @@ const svg =
   (DIM > 0 ? `<rect width="${W}" height="${H}" fill="#000" opacity="${DIM}"/>` : '') +
   `</svg>`
 
-// The tables the shader reads: the near towers a light can pass behind, and the signs and panels a glitch can strike.
+// The tables the shader reads: the near towers a light can pass behind, the signs and panels a glitch can strike,
+// the two roads, and how high the monorail's beam and the shore stand.
 const towerRows = []
 for (const b of near) {
   for (const k of b.blocks) {
@@ -889,6 +911,7 @@ const tables =
   `// <tables> written by tools/generate.mjs\n` +
   `const TOWERS = table([\n${rows(towerRows)}\n])\nconst TOWER_COUNT = ${towerRows.length}\n` +
   `const SIGNS = table([\n${rows(signRows)}\n])\nconst SIGN_COUNT = ${signRows.length}\n` +
+  `const ROADS = table([\n${rows(roads)}\n])\nconst RAIL = ${RAIL}\nconst SHORE = ${H - SHORE}\n` +
   `// </tables>`
 
 if (!ARGS.includes('--no-write')) {

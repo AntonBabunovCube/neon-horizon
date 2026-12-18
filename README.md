@@ -43,6 +43,8 @@ claude plugin install neon-horizon@neon-horizon --scope user
 
 Ein Shader spielt über dem Standbild: feiner Regen, kleine Lichter, die zwischen den Türmen fliegen, Fenster und Bildschirme, die langsam atmen, ziehender Dunst und feine Scanlines. Hinter der Textspalte ist alles gedämpft.
 
+- Zug: alle 40 bis 90 Sekunden fährt ein Zug mit beleuchteten Fenstern über die Monorail-Trasse, in etwa 13 Sekunden von einer Seite zur anderen.
+- Autos: auf den beiden Straßen über dem Wasser fahren einige Autos als kleine Lichtpaare, vorn hell, hinten pink.
 - Zeiger: Wo sich der Zeiger bewegt, zieht er eine gelbe Neonlinie hinter sich her: eine glatte Kurve mit hellem Kern am Kopf, die nach hinten dünner wird und in knapp zwei Sekunden ausblendet. Schnelle Striche leuchten kräftiger, ein ruhender Zeiger zeichnet nichts. Dazu kommt ein kaum sichtbarer Cyan-Schein um den Zeiger. Ein Klick tut nichts.
 - Glitch: alle 30 bis 60 Sekunden bricht ein Schild für etwa eine Drittelsekunde in Rot und Pink auf.
 - Gelb-Puls: sagt Claude „merged", leuchtet die Skyline etwa drei Sekunden gelb auf.
@@ -52,7 +54,7 @@ Ein Shader spielt über dem Standbild: feiner Regen, kleine Lichter, die zwische
 
 Eine Claude-Desktop-App und ein Claude Code, die Backdrops und Shader zeichnen, und ein dunkles Fenster: das Theme ist nur für dunkel gemacht und stellt die Session darauf.
 
-Wo kein Shader spielt (reduzierte Bewegung im System, keine GPU-Beschleunigung, ältere App), zeigt sich das Standbild allein. Es ist ein fertiges Bild; Regen, Fluglichter, Zeigerspur, Glitch und Gelb-Puls gibt es dann nicht.
+Wo kein Shader spielt (reduzierte Bewegung im System, keine GPU-Beschleunigung, ältere App), zeigt sich das Standbild allein. Es ist ein fertiges Bild; Regen, Fluglichter, Zug, Autos, Zeigerspur, Glitch und Gelb-Puls gibt es dann nicht; Trasse und Straßen sind im Standbild zu sehen.
 
 ## Bekannte Grenzen
 
