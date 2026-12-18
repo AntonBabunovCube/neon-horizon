@@ -16,9 +16,9 @@ const H = 1000
 // Where the water begins: what stands lower is under it.
 const SHORE = 944
 // How much darker the whole picture is than it is drawn: a share of black laid over everything, 0 for none. The one
-// number to turn for a darker or a lighter backdrop; nothing of the drawing changes with it. 0.22 keeps the picture
-// as bright on the whole as it was at 0.2 before the panels threw light on the fronts and the haze about them.
-const DIM = 0.22
+// number to turn for a darker or a lighter backdrop; nothing of the drawing changes with it. 0.245 keeps the picture
+// as bright on the whole as it was at 0.2 before the panels threw light about them and the tall tower was built.
+const DIM = 0.245
 
 const INK = {
   cyan: '#00F0FF',
@@ -82,11 +82,16 @@ const STRIP_INKS = [['cyan', 4], ['yellow', 3], ['magenta', 4], ['violet', 3], [
 const WINDOW_INKS = [['cyan', 34], ['pale', 12], ['warm', 30], ['yellow', 5], ['magenta', 8], ['violet', 7], ['blue', 4]]
 const FRONT_INKS = [['cyan', 3], ['magenta', 4], ['violet', 4], ['blue', 3], ['warm', 2]]
 
+// The two sides are not alike. The left stands higher and begins nearer the middle; the right is lower and begins
+// further out, so there is open water before it, where the bridge stands.
+const LEAN = { left: { rise: 1.14, from: -0.04 }, right: { rise: 0.8, from: 0.17 } }
 /** How high the skyline stands at x, from the bottom: low in the middle, rising to both sides. */
 function profile(x, { base, rise, from, pow }) {
+  const lean = x < W / 2 ? LEAN.left : LEAN.right
   const e = Math.abs(x - W / 2) / (W / 2)
-  const t = clamp((e - from) / (1 - from), 0, 1)
-  return base + rise * Math.pow(t, pow)
+  const start = clamp(from + lean.from, 0, 0.9)
+  const t = clamp((e - start) / (1 - start), 0, 1)
+  return base + rise * lean.rise * Math.pow(t, pow)
 }
 const side = x => Math.abs(x - W / 2)
 
@@ -157,10 +162,10 @@ function silhouette(list) {
 
 // Windows are dashed lines: one stroke per lit run of a floor, the dashes its windows.
 const WINDOWS = {
-  far: { sw: 1.2, on: 1.3, off: 2.5, floor: 5.6, lit: 0.15, pad: 2.5, n: f0, glow: 0.3 },
-  mid: { sw: 1.7, on: 1.9, off: 2.2, floor: 6.4, lit: 0.26, pad: 3, n: f0, glow: 0.48 },
-  fore: { sw: 2.1, on: 2.4, off: 2.6, floor: 7.8, lit: 0.3, pad: 4, n: f, glow: 0.74 },
-  near: { sw: 2.5, on: 2.9, off: 3.2, floor: 9.4, lit: 0.26, pad: 5, n: f, glow: 0.86 },
+  far: { sw: 1.2, on: 1.3, off: 2.5, floor: 5.6, lit: 0.1, pad: 2.5, n: f0, glow: 0.3 },
+  mid: { sw: 1.7, on: 1.9, off: 2.2, floor: 6.4, lit: 0.26, pad: 3, n: f0, glow: 0.42 },
+  fore: { sw: 2.1, on: 2.4, off: 2.6, floor: 7.8, lit: 0.3, pad: 4, n: f, glow: 0.64 },
+  near: { sw: 2.5, on: 2.9, off: 3.2, floor: 9.4, lit: 0.26, pad: 5, n: f, glow: 0.76 },
 }
 const lit = bag()
 // Ribs and bands: whole fronts lined with light, dimmer than windows.
@@ -182,7 +187,7 @@ function windows(name, list) {
     const lined = pick(FRONT_INKS)
     for (const k of b.blocks) {
       // Nothing is drawn under the water, nor where the towers in front stand.
-      const foot = Math.min(SHORE - 6, H - (before ? profile(k.x + k.w / 2, before) * 0.55 : 0))
+      const foot = Math.min(SHORE - 6, H - (before ? profile(k.x + k.w / 2, before) * (name === 'fore' ? 0.55 : 0.72) : 0))
       if (front === 'bands' && k.w > 20) {
         // A striped front: a line of light every other floor.
         for (let y = H - k.top + s.pad + 2; y < foot; y += s.floor * 2) {
@@ -199,24 +204,37 @@ function windows(name, list) {
         }
       }
       const cols = Math.floor((k.w - 2 * s.pad + s.off) / period)
-      if (cols < 2) continue
+      const y0 = H - k.top + s.pad + s.sw
+      const floors = Math.floor((foot - y0) / s.floor)
+      if (cols < 2 || floors < 1) continue
       const left = k.x + (k.w - (cols * period - s.off)) / 2
-      const share = front === 'ribs' ? 0.4 : 1
-      for (let y = H - k.top + s.pad + s.sw; y < foot; y += s.floor) {
-        const mood = rnd()
-        // A dark floor, a floor lit end to end, or a few runs.
-        if (mood > s.lit * busy * 2.2 * share) continue
-        const key = `${name}-${chance(0.14) ? (tone === 'cyan' ? 'warm' : 'cyan') : tone}`
-        if (mood < s.lit * busy * 0.45) {
-          lit(key, `M${s.n(left)} ${s.n(y)}h${f(cols * period - s.off)}`)
-          continue
+      const other = () => `${name}-${chance(0.14) ? (tone === 'cyan' ? 'warm' : 'cyan') : tone}`
+      // Lit windows come in groups, as floors and rooms in use do, with dark front between them: no even rows of
+      // dots from roof to ground.
+      const share = (s.lit / 0.24) * busy * (front === 'ribs' ? 0.45 : 1)
+      const groups = Math.min(11, Math.round(((cols * floors) / 54) * share) + (chance(0.5) ? 1 : 0))
+      for (let g = 0; g < groups; g++) {
+        const wide = RI(2, Math.max(2, Math.min(cols, 10)))
+        const deep = Math.min(floors, RI(2, Math.max(2, Math.min(floors, 9))))
+        const col = RI(0, cols - wide)
+        const row = RI(0, floors - deep)
+        const key = other()
+        for (let r = row; r < row + deep; r++) {
+          // A dark floor within the group now and then, and a ragged edge.
+          if (chance(0.16)) continue
+          let c = col + (chance(0.3) ? RI(0, 1) : 0)
+          const end = col + wide - (chance(0.3) ? RI(0, 1) : 0)
+          while (c < end) {
+            // Most rows of a group are lit from end to end; some have a gap.
+            const run = chance(0.62) ? end - c : RI(1, end - c)
+            lit(key, `M${s.n(left + c * period)} ${s.n(y0 + r * s.floor)}h${f(run * period - s.off)}`)
+            c += run + RI(1, 2)
+          }
         }
-        let c = RI(0, Math.max(0, cols - 2))
-        while (c < cols) {
-          const run = RI(1, Math.max(1, Math.min(6, cols - c)))
-          lit(key, `M${s.n(left + c * period)} ${s.n(y)}h${f(run * period - s.off)}`)
-          c += run + RI(2, 6)
-        }
+      }
+      // A few single lit windows elsewhere.
+      for (let n = Math.round(floors * 0.12 * share); n > 0; n--) {
+        lit(other(), `M${s.n(left + RI(0, cols - 1) * period)} ${s.n(y0 + RI(0, floors - 1) * s.floor)}h${f(s.on)}`)
       }
     }
   }
@@ -471,15 +489,15 @@ windows('mid', mid)
 windows('fore', fore)
 windows('near', near)
 
-// The great towers: four a side, behind the others, so tall that their tops are lost in the haze. Each carries a
-// column of panels one over another, and lines of light up its edges.
+// The great towers: three at the left and two lower ones at the right, behind the others, so tall that their tops
+// are lost in the haze. Each carries a column of panels one over another, and lines of light up its edges.
 let megaShape = ''
 const megaEdges = bag()
-for (const half of [-1, 1]) {
-  for (const reach of [R(0.3, 0.36), R(0.48, 0.55), R(0.66, 0.74), R(0.84, 0.93)]) {
+{
+  for (const [half, reach, tall] of [[-1, R(0.3, 0.35), 0.82], [-1, R(0.74, 0.79), 1], [-1, R(0.9, 0.96), 0.92], [1, R(0.62, 0.7), 0.76], [1, R(0.86, 0.94), 0.84]]) {
     const w = R(46, 78)
     const x = W / 2 + half * reach * (W / 2) - w / 2
-    const top = clamp(430 + reach * R(420, 560), 520, 930)
+    const top = clamp((430 + reach * R(420, 560)) * tall, 470, 930)
     megaShape += `M${f0(x)} ${H}V${f0(H - top)}h${f0(w)}V${H}z`
     // A crown: a narrower block or two spires.
     megaShape += chance(0.5)
@@ -498,6 +516,42 @@ for (const half of [-1, 1]) {
       panel(backAds, px, y, pw, ph, chance(0.6) ? pair[0] : pair[1], chance(0.4), true)
       y += ph + R(3, 6)
     }
+  }
+}
+
+// The one tower that stands over all the others: left of the middle, nearer than the great towers and not lost in
+// the haze. A shaft that steps in twice, a crown of three masts, ribs of light down its front, lines of light up its
+// edges, and a column of large panels. What stands before it hides its foot.
+const LEAD = { x: 296, w: 118, top: 770 }
+const leadAds = adSet()
+let leadShape = ''
+let leadRibs = ''
+let leadBands = ''
+const leadEdges = bag()
+const leadBeacons = []
+{
+  const { x, w, top } = LEAD
+  const steps = [[x, w, top], [x + 17, w - 34, top + 68], [x + 36, w - 72, top + 104]]
+  for (const [sx, sw, st] of steps) leadShape += `M${f0(sx)} ${H}V${f0(H - st)}h${f0(sw)}V${H}z`
+  for (const [at, tall] of [[0.34, 64], [0.5, 96], [0.66, 46]]) {
+    leadShape += `M${f(x + w * at - 1.2)} ${f0(H - top - 104)}v${-tall}h2.4v${tall}z`
+    leadBeacons.push({ x: x + w * at, y: H - top - 104 - tall, tone: tall > 90 ? 'magenta' : 'yellow' })
+  }
+  // Ribs down the two outer thirds of the front; the middle third carries the panels.
+  for (let rx = x + 5; rx < x + w - 4; rx += 5.5) {
+    if (rx > x + w * 0.24 && rx < x + w * 0.76) continue
+    leadRibs += `M${f(rx)} ${f0(H - top + 8)}V${H - 300}`
+  }
+  for (const [sx, sw, st] of steps) leadBands += `M${f0(sx + 2)} ${f(H - st + 1.2)}h${f0(sw - 4)}`
+  leadEdges('cyan', `M${f(x + 0.9)} ${f0(H - top + 2)}V${H - 280}M${f(x + w - 0.9)} ${f0(H - top + 2)}V${H - 280}`)
+  leadEdges('magenta', `M${f(x + w * 0.22)} ${f0(H - top + 14)}V${H - 330}M${f(x + w * 0.78)} ${f0(H - top + 14)}V${H - 330}`)
+  leadEdges('yellow', `M${f(x + 18.5)} ${f0(H - top - 62)}V${f0(H - top - 4)}M${f(x + w - 18.5)} ${f0(H - top - 62)}V${f0(H - top - 4)}`)
+  const pw = w * 0.46
+  let y = H - top + 22
+  while (y < H - 330) {
+    const ph = chance(0.5) ? R(84, 132) : R(44, 70)
+    panel(leadAds, x + (w - pw) / 2, y, pw, ph, pick(AD_INKS), chance(0.3))
+    y += ph + R(5, 8)
   }
 }
 
@@ -596,7 +650,7 @@ for (const [list, set, least] of [[fore, foreAds, 0.5], [near, ads, 0.75]]) {
       const tone = pick(SIGN_INKS)
       const probe = sign(0, 0, glyphs, gw, tall, tone)
       if (where !== 'hung' && probe.w > k.w - 6) continue
-      for (let tries = 0; tries < 6; tries++) {
+      for (let tries = 0; tries < 14; tries++) {
         const x = tall
           ? chance(0.5) ? k.x - probe.w * R(0.3, 0.8) : k.x + k.w - probe.w * R(0.2, 0.7)
           : k.x + R(3, k.w - probe.w - 3)
@@ -638,7 +692,8 @@ const holos = []
 let holoTowers = ''
 let holoFrames = ''
 for (const half of [-1, 1]) {
-  for (const [from, to] of [[0.4, 0.45], [0.58, 0.63], [0.77, 0.81]]) {
+  // They keep clear of the tower that stands over all, at the left, and of the bridge's pier, at the right.
+  for (const [from, to] of half < 0 ? [[0.33, 0.37], [0.72, 0.76], [0.88, 0.92]] : [[0.5, 0.55], [0.68, 0.73], [0.85, 0.9]]) {
     for (let tries = 0; tries < 12; tries++) {
       const w = R(50, 76)
       const h = w * R(1.5, 2.2)
@@ -657,6 +712,10 @@ for (const half of [-1, 1]) {
   }
 }
 
+// The bridge, at the right, over the open water before the towers: one pier of two legs that lean together, and stays
+// from its top down to the deck at both sides. Its deck is the right road. Where the pier stands, how high its top is.
+const BRIDGE = { x: 1076, top: 430 }
+
 // A raised road at each side, low over the water: a deck on piers with a row of small yellow lamps. Cars drive on
 // it where the shader plays, so the shader is told where each deck runs.
 let track = ''
@@ -665,7 +724,8 @@ let kerbs = ''
 const roads = []
 for (const half of [-1, 1]) {
   const from = half < 0 ? -10 : W + 10
-  const to = W / 2 + half * R(230, 290)
+  // The right road reaches further in: it is the deck of the bridge.
+  const to = half < 0 ? W / 2 - R(230, 290) : BRIDGE.x - 232
   const y = H - R(102, 116)
   const left = Math.min(from, to)
   const right = Math.max(from, to)
@@ -677,6 +737,22 @@ for (const half of [-1, 1]) {
   kerbs += `M${f0(left)} ${f(y + 0.4)}H${f0(right)}`
   // Where the deck begins outside the picture, which way it runs inward, how long it is, how high its top stands.
   roads.push([from, -half, Math.round(right - left), Math.round(H - y)])
+}
+
+// The bridge's pier and stays, from the deck the right road has just laid.
+let bridge = ''
+let stays = ''
+{
+  const deck = H - roads[1][3]
+  const apex = H - BRIDGE.top
+  const px = BRIDGE.x
+  // Two legs from the deck to the top, a beam across them, a mast, and the foot down into the water.
+  bridge += `M${px - 21} ${deck}L${px - 3.5} ${apex}h7L${px + 21} ${deck}h-7L${px} ${apex + 34}L${px - 14} ${deck}z`
+  bridge += `M${px - 12} ${f0(deck - (deck - apex) * 0.42)}h24v5h-24zM${px - 1.2} ${apex}v-30h2.4v30zM${px - 11} ${deck}h22V${H}h-22z`
+  for (let n = 1; n <= 6; n++) {
+    // Each stay leaves the pier a little lower than the last, and meets the deck further out.
+    stays += `M${px} ${f0(apex + 8 + n * 7)}L${px - n * 38} ${deck}M${px} ${f0(apex + 8 + n * 7)}L${px + n * 38} ${deck}`
+  }
 }
 
 // The monorail: one beam across the whole picture, before everything else, on slender piers that stand in the
@@ -736,6 +812,8 @@ const neon =
   SIGN_TONES.map(tone => tag(signPaths(signs, tone, 'glyphs'), `stroke="${tone === 'cyan' ? INK.pale : INK[tone]}" stroke-width="1.5"`)).join('') +
   adNeon(ads) +
   tag(lamps, `stroke="${INK.yellow}" stroke-width="1.9" stroke-dasharray=".1 15" opacity=".9"`) +
+  tag(stays, `stroke="${INK.pale}" stroke-width=".8" opacity=".42"`) +
+  tag(dots([{ x: BRIDGE.x, y: H - BRIDGE.top - 31 }], 1.7), `fill="${INK.yellow}"`) +
   tag(railLamps, `stroke="${INK.pale}" stroke-width="2.2" opacity=".85"`) +
   ['pale', 'yellow', 'magenta'].map(tone => tag(dots(beacons.filter(b => b.near && b.tone === tone), 1.5), `fill="${INK[tone]}"`)).join('') +
   `</g>`
@@ -797,6 +875,7 @@ const svg =
   fade('n-holo-2', [[0, INK.yellow], [0.55, INK.magenta], [1, INK.violet]], DOWN) +
   Object.keys(FADE_TO).map(tone => fade(`n-fade-${tone}`, [[0, INK[tone]], [0.2, INK[tone]], [1, INK[FADE_TO[tone]]]], DOWN)).join('') +
   ['cyan', 'teal', 'yellow', 'magenta', 'violet', 'blue'].map(tone => fade(`n-wash-${tone}`, [[0, INK[tone], 0.2], [1, INK[tone], 0]], DOWN)).join('') +
+  fade('n-lead', [[0, '#0D1B26'], [0.5, '#0A121E'], [1, '#0B1020']], `gradientUnits="userSpaceOnUse" x1="0" y1="${H}" x2="0" y2="60"`) +
   fade('n-deep', [[0, '#05070D', 0.86], [1, '#03040A', 0.97]], DOWN) +
   glow('n-dome', INK.cyan, 0.15, dome) +
   glow('n-dome-m', INK.magenta, 0.13, dome) +
@@ -853,6 +932,19 @@ const svg =
   tag(dots(beacons.filter(b => !b.near), 1.1), `fill="${INK.pale}"`) +
   `</g>` +
   `<rect y="540" width="${W}" height="460" fill="url(#n-haze)"/>` +
+  // The tower that stands over all, with what it carries.
+  tag(leadShape, `fill="url(#n-lead)"`) +
+  tag(leadRibs, `fill="none" stroke="${INK.violet}" stroke-width=".8" opacity=".42"`) +
+  tag(leadBands, `fill="none" stroke="${INK.cyan}" stroke-width="1.2" opacity=".6"`) +
+  `<use href="#n-lead-ads" filter="url(#n-spill)" opacity=".3"/>` +
+  `<use href="#n-lead-ads" filter="url(#n-bloom)" opacity=".55"/>` +
+  `<g opacity=".52">${adTags(leadAds, 'n-lead-ads')}</g>` +
+  tag(leadAds.darkBox, `fill="#05080E" opacity=".9"`) +
+  `<g fill="none" stroke-linecap="round" stroke-linejoin="round">` +
+  adNeon(leadAds) +
+  TONES.map(tone => tag(leadEdges.of(tone), `stroke="${INK[tone]}" stroke-width="1.3" opacity=".8"`)).join('') +
+  ['yellow', 'magenta'].map(tone => tag(dots(leadBeacons.filter(o => o.tone === tone), 1.6), `fill="${INK[tone]}" stroke="none"`)).join('') +
+  `</g>` +
   tag(holoTowers, `fill="#0A0F1C"`) +
   tag(silhouette(fore), `fill="${LAYERS.fore.fill}"`) +
   windowTags('fore') +
@@ -881,7 +973,7 @@ const svg =
   tag(signs.map(s => s.box).join('') + ads.darkBox, `fill="#04070B" opacity=".92"`) +
   `<use href="#n-neon" filter="url(#n-blur)"/>` +
   neon +
-  tag(track, `fill="#04060A"`) +
+  tag(track + bridge, `fill="#04060A"`) +
   tag(kerbs, `fill="none" stroke="#1E4350" stroke-width=".9"`) +
   tag(rail, `fill="#04060A"`) +
   `<rect x="-10" y="${H - RAIL - 0.5}" width="${W + 20}" height="1" fill="${INK.cyan}" opacity=".28"/>` +

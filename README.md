@@ -1,6 +1,6 @@
 # Neon Horizon
 
-Ein Backdrop-Theme für die Claude-Desktop-App (Code-Tab): eine ferne Neon-Skyline bei Nacht hinter dem Chat. Türme, Reklameflächen und Schilder mit erfundenen Glyphen in Cyan, Magenta, Violett und Gelb stehen an beiden Seiten; Mitte und Himmel bleiben dunkel, damit der Text ruhig lesbar ist. Standardmäßig in jeder Session an.
+Ein Backdrop-Theme für die Claude-Desktop-App (Code-Tab): eine ferne Neon-Skyline bei Nacht hinter dem Chat. Türme, Reklameflächen und Schilder mit erfundenen Glyphen in Cyan, Magenta, Violett und Gelb stehen an beiden Seiten: links höher und dichter mit einem Turm, der alle überragt, rechts niedriger hinter einer Schrägseilbrücke. Davor läuft eine Monorail-Trasse. Mitte und Himmel bleiben dunkel, damit der Text ruhig lesbar ist. Standardmäßig in jeder Session an.
 
 Die Farbstimmung ist von Cyberpunk-Stadtbildern inspiriert. Alles im Bild ist eigene Zeichnung aus `tools/generate.mjs`: keine Screenshots, Logos, Schriften oder Namen aus einem Spiel, Film oder von einer Firma.
 
@@ -68,7 +68,7 @@ Es liest von Claudes Antworten nur, ob das Wort „merged" vorkommt, und behält
 
 ## Ändern
 
-- `node tools/generate.mjs` zeichnet das Standbild neu (`hooks/still.ts`) und schreibt die Tabellen der Türme und Schilder in `hooks/scene.ts`. Farben, Dichte und Höhen stehen oben in der Datei, ebenso `DIM`: wie viel dunkler das ganze Bild liegt (derzeit 0.22, also gut ein Fünftel dunkler; 0 = wie gezeichnet).
+- `node tools/generate.mjs` zeichnet das Standbild neu (`hooks/still.ts`) und schreibt die Tabellen der Türme und Schilder in `hooks/scene.ts`. Farben, Dichte und Höhen stehen oben in der Datei, ebenso `DIM`: wie viel dunkler das ganze Bild liegt (derzeit 0.245, also knapp ein Viertel dunkler; 0 = wie gezeichnet).
 - `hooks/scene.ts` ist der Shader, `hooks/register.tsx` setzt das Theme und kennt den Befehl.
 - Jede `id` im SVG braucht einen Bindestrich (`n-sky`), sonst entfernt die App sie stillschweigend. Das SVG muss deutlich unter 131.072 Zeichen bleiben.
 - Der Pfad des Shaders steht als Zeichenkette direkt im `Shader`-Element; nur so findet Claude Code die Datei.
