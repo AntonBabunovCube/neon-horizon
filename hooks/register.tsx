@@ -80,7 +80,7 @@ const SOFT = makeColors({
 const isFit = (made: { problems: string[] }): boolean => !made.problems.some(line => line.startsWith("Desktop won't paint"))
 // Holds 'soft' or 'off' where the person chose the softer colors or the app's own; absent, the strong ones stand.
 const COLORS_KEY = 'colors'
-const ALT = 'Neon Horizon: a wide view of a neon city at night, six layers of towers in the haze, under a dark sky with fine rain'
+const ALT = 'Neon Horizon: a wide view of a neon city at night, eight layers of towers in the haze and an orange lattice tower, over dark water and under a dark sky with fine rain'
 
 /** The palette that goes with the backdrop now, or none: the person's choice, where the app would paint it. */
 async function paletteOf($: EngineInterface): Promise<ThemeSetArgs['colors']> {

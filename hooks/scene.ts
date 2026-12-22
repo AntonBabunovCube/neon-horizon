@@ -1,26 +1,32 @@
 // Neon Horizon. What moves over the still city: fine rain, small lights flying between the towers, windows and
 // screens that breathe, run and change, haze that drifts, search lights that lean about, lamps that blink, steam
-// from roofs, trains on the monorail, cars on the roads, water that wavers, a faint light at the pointer and a yellow
-// line behind it, a short glitch on one sign now and then, a yellow pulse the mod sets off, and scan lines.
+// from roofs, trains on the monorail, cars on the roads, streets of small lights far off in the air, two cabins and a
+// band of writing on the lattice tower, water that shows the city upside down, a faint light at the pointer and a
+// yellow line behind it, a short glitch on one sign now and then, a yellow pulse the mod sets off, and scan lines.
 // Everything here is light added over the Svg, or a thin veil that dims it: the city itself is the Svg, drawn by
-// tools/generate.mjs, which also writes the two tables below.
+// tools/generate.mjs, which also writes the tables below.
 // Passes: "turned" reads once which way up the Svg comes, "glow" keeps the pointer's light (a quarter-scale buffer
 // that fades in under a second), "follow" keeps a point that chases the pointer, "trail" keeps the curve that point
 // draws (fading in under two seconds),
 // "flash" keeps the yellow pulse (one texel), "city" draws over every pixel, "screens" lets the pictures on some
-// panels run or change, "steam" rises from roofs, "traffic" lays the flying lights on top, "blinks" the lamps that
-// blink, "train" the trains on the monorail, and "cars" the cars on the roads.
+// panels run or change, "steam" rises from roofs, "traffic" lays the flying lights on top, near and far, "blinks" the
+// lamps that blink and the lattice tower's cabins, "train" the trains on the monorail, and "cars" the cars on the roads.
 import {
   abs, buffer, clamp, composer, cos, dot, dt, exp, first, floor, int, length, max, min, mix, mod, normalize, picture,
   pointers,
-  scene, shader, shapes, sin, size, smoothstep, step, table, time, unsigned, values, vec2, vec3, vec4,
+  scene, shader, shapes, sin, size, smoothstep, sqrt, step, table, time, unsigned, values, vec2, vec3, vec4,
 } from 'claude-code/shader'
 import type { Buffer } from 'claude-code/shader'
 
-// The picture is 1600 by 1000, laid over the window from its bottom edge and its middle, and cut at the sides or the
-// top: the Svg's own preserveAspectRatio, said again here. `seen` is how many points one unit of the picture is.
-const WIDE = 1600
-const TALL = 1000
+// The picture is 2000 by 1250 units, laid over the window from its bottom edge and its middle, and cut at the sides or
+// the top: the Svg's own viewBox and preserveAspectRatio, said again here. It counts across from the left end of the
+// city as tools/generate.mjs draws it, 1600 wide, and shows 200 more at each side: so it runs from LEFT to RIGHT.
+// `seen` is how many points one unit of the picture is.
+const WIDE = 2000
+const TALL = 1250
+const LEFT = -200
+const RIGHT = 1800
+const MIDDLE = 800
 const seen = () => max(max(size.x / WIDE, size.y / TALL), 0.05)
 
 // Inks, as the Svg has them.
@@ -31,6 +37,8 @@ const YELLOW = vec3(0.99, 0.93, 0.04)
 const HOT = vec3(1, 0.97, 0.72)
 const MAGENTA = vec3(0.94, 0.22, 0.62)
 const VIOLET = vec3(0.6, 0.36, 0.96)
+const RED = vec3(1, 0.26, 0.2)
+const WARM = vec3(1, 0.93, 0.72)
 // The two colors a glitch alone has.
 const GLITCH_RED = vec3(1, 0.165, 0.3)
 const GLITCH_PINK = vec3(1, 0.17, 0.84)
@@ -40,138 +48,172 @@ const live = values({ pulse: [0, 1] })
 
 // <tables> written by tools/generate.mjs
 const TOWERS = table([
-  [-30, 29, 219],
-  [29, 76, 230],
-  [42, 72, 272],
-  [76, 122, 307],
-  [128, 183, 274],
-  [183, 229, 227],
-  [190, 222, 254],
-  [196, 215, 282],
-  [199, 213, 301],
-  [240, 293, 233],
-  [259, 289, 284],
-  [293, 334, 213],
-  [297, 317, 237],
-  [339, 385, 156],
-  [392, 422, 141],
-  [401, 420, 164],
-  [430, 471, 196],
-  [475, 507, 167],
-  [520, 533, 145],
-  [535, 585, 147],
-  [538, 561, 175],
-  [540, 548, 189],
-  [1132, 1164, 185],
-  [1184, 1209, 144],
-  [1221, 1249, 144],
-  [1281, 1312, 159],
-  [1318, 1366, 257],
-  [1366, 1418, 160],
-  [1418, 1452, 146],
-  [1455, 1498, 161],
-  [1498, 1538, 286],
-  [1538, 1574, 326],
-  [1542, 1568, 370],
-  [1583, 1634, 252],
+  [-30, 29, 255, 0],
+  [29, 76, 266, 0],
+  [42, 72, 308, 0],
+  [76, 122, 343, 0],
+  [128, 183, 310, 0],
+  [183, 229, 263, 0],
+  [190, 222, 290, 0],
+  [196, 215, 318, 0],
+  [199, 213, 337, 0],
+  [240, 293, 269, 0],
+  [259, 289, 320, 0],
+  [293, 334, 249, 0],
+  [297, 317, 273, 0],
+  [339, 385, 192, 0],
+  [392, 422, 177, 0],
+  [401, 420, 200, 0],
+  [430, 471, 232, 0],
+  [475, 507, 203, 0],
+  [520, 533, 181, 0],
+  [535, 585, 183, 0],
+  [538, 561, 211, 0],
+  [540, 548, 225, 0],
+  [1132, 1164, 221, 0],
+  [1281, 1312, 195, 0],
+  [1318, 1366, 293, 0],
+  [1366, 1418, 196, 0],
+  [1455, 1498, 197, 0],
+  [1498, 1538, 322, 0],
+  [1538, 1574, 362, 0],
+  [1542, 1568, 406, 0],
+  [1583, 1634, 288, 0],
+  [529, 559, 384, 1],
+  [258, 300, 533, 1],
+  [150, 194, 596, 1],
+  [56, 94, 579, 1],
+  [1180, 1224, 495, 1],
+  [1332, 1360, 485, 1],
+  [1475, 1521, 577, 1],
+  [384, 466, 428, 1],
+  [409, 441, 488, 1],
+  [1132, 1156, 384, 1],
+  [1071, 1119, 312, 1],
+  [1083, 1107, 526, 1],
+  [1570, 1629, 255, 0],
+  [1629, 1676, 266, 0],
+  [1642, 1672, 308, 0],
+  [1676, 1722, 343, 0],
+  [1728, 1783, 310, 0],
+  [1783, 1829, 263, 0],
+  [1790, 1822, 290, 0],
+  [1796, 1815, 318, 0],
+  [1799, 1813, 337, 0],
+  [-234, -182, 196, 0],
+  [-145, -102, 197, 0],
+  [-102, -62, 322, 0],
+  [-62, -26, 362, 0],
+  [-58, -32, 406, 0],
+  [-17, 34, 288, 0],
+  [1750, 1794, 596, 1],
+  [1656, 1694, 579, 1],
+  [-125, -79, 577, 1],
 ])
-const TOWER_COUNT = 34
+const TOWER_COUNT = 61
 const SIGNS = table([
-  [89, 256, 27, 18],
-  [142, 167, 25, 17],
-  [228, 164, 16, 50],
-  [1167, 124, 21, 14],
-  [144, 141, 30, 20],
-  [248, 182, 29, 17],
-  [32, 117, 30, 15],
-  [31, 140, 42, 20],
-  [191, 165, 31, 17],
-  [296, 171, 35, 24],
-  [479, 127, 16, 30],
-  [351, 105, 23, 40],
-  [394, 113, 25, 11],
-  [1508, 234, 20, 43],
-  [1506, 136, 28, 66],
-  [1320, 217, 43, 26],
-  [1135, 146, 26, 18],
-  [1462, 111, 19, 35],
+  [89, 292, 27, 18],
+  [142, 203, 25, 17],
+  [228, 200, 16, 50],
+  [1167, 160, 21, 14],
+  [144, 177, 30, 20],
+  [248, 218, 29, 17],
+  [32, 153, 30, 15],
+  [31, 176, 42, 20],
+  [191, 201, 31, 17],
+  [296, 207, 35, 24],
+  [479, 163, 16, 30],
+  [351, 141, 23, 40],
+  [394, 149, 25, 11],
+  [1508, 270, 20, 43],
+  [1506, 172, 28, 66],
+  [1320, 253, 43, 26],
+  [1135, 182, 26, 18],
+  [1462, 147, 19, 35],
+  [1057, 342, 14, 60],
 ])
-const SIGN_COUNT = 18
+const SIGN_COUNT = 19
 const SCREENS = table([
-  [144, 141, 30, 20],
-  [248, 182, 29, 17],
-  [31, 140, 42, 20],
-  [191, 165, 31, 17],
-  [296, 171, 35, 24],
-  [1508, 234, 20, 43],
-  [220, 250, 37, 70],
-  [406, 343, 38, 35],
-  [406, 308, 38, 31],
+  [144, 177, 30, 20],
+  [248, 218, 29, 17],
+  [31, 176, 42, 20],
+  [191, 201, 31, 17],
+  [296, 207, 35, 24],
+  [1508, 270, 20, 43],
+  [220, 286, 37, 70],
+  [406, 379, 38, 35],
+  [406, 344, 38, 31],
 ])
 const SCREEN_COUNT = 9
 const BEAMS = table([
-  [279, 497, 0],
-  [1202, 459, 2.1],
-  [1498, 541, 4.2],
+  [279, 533, 0],
+  [1202, 495, 2.1],
+  [1498, 577, 4.2],
 ])
 const BEAM_COUNT = 3
 const BLINKS = table([
-  [57, 285, 2],
-  [85, 319, 1],
-  [167, 265, 1],
-  [228, 309, 1],
-  [258, 181, 1],
-  [577, 193, 0],
-  [624, 139, 1],
-  [649, 163, 0],
-  [750, 140, 1],
-  [851, 117, 0],
-  [927, 115, 0],
-  [1029, 164, 2],
-  [1080, 239, 2],
-  [1118, 239, 0],
-  [1172, 145, 0],
-  [1201, 313, 1],
-  [1300, 312, 1],
-  [1423, 214, 1],
-  [1523, 312, 0],
-  [1619, 363, 2],
-  [368, 190, 1],
-  [415, 182, 2],
-  [672, 73, 0],
-  [879, 109, 0],
-  [1040, 147, 1],
-  [1202, 172, 2],
-  [1301, 184, 2],
-  [1347, 275, 2],
-  [1430, 156, 1],
-  [412, 476, 1],
+  [1095, 620, 3],
+  [1072, 415, 3],
+  [1118, 413, 3],
+  [57, 321, 2],
+  [85, 355, 1],
+  [167, 301, 1],
+  [228, 345, 1],
+  [258, 217, 1],
+  [577, 229, 0],
+  [624, 175, 1],
+  [649, 199, 0],
+  [750, 176, 1],
+  [851, 153, 0],
+  [927, 151, 0],
+  [1029, 200, 2],
+  [1172, 181, 0],
+  [1201, 349, 1],
+  [1300, 348, 1],
+  [1423, 250, 1],
+  [1523, 348, 0],
+  [1619, 399, 2],
+  [368, 226, 1],
+  [415, 218, 2],
+  [672, 109, 0],
+  [879, 145, 0],
+  [1040, 183, 1],
+  [1202, 208, 2],
+  [1301, 220, 2],
+  [1347, 311, 2],
+  [1430, 192, 1],
+  [412, 512, 1],
+  [425, 528, 2],
 ])
-const BLINK_COUNT = 30
+const BLINK_COUNT = 32
 const VENTS = table([
-  [158, 248],
-  [376, 179],
-  [575, 180],
-  [995, 151],
-  [1203, 229],
-  [1414, 203],
+  [158, 284],
+  [376, 215],
+  [575, 216],
+  [995, 187],
+  [1203, 265],
+  [1414, 239],
 ])
 const VENT_COUNT = 6
 const ROADS = table([
-  [-10, 1, 577, 97],
-  [1610, -1, 802, 95],
+  [-210, 1, 777, 133],
+  [1810, -1, 1002, 133],
 ])
 const ROAD_ENDS = table([
   [0, 0, 70],
-  [818, 150, 0],
+  [818, 186, 0],
 ])
-const RAIL_SIDE = 206
-const RAIL_MID = 156
+const RAIL_SIDE = 242
+const RAIL_MID = 192
 const RAIL_AT = 860
 const RAIL_FLAT = 60
 const RAIL_RISE = 280
 const STATION = 425
-const SHORE = 56
+const SHORE = 92
+const LIFT = 36
+const TOWER_X = 1095
+const TOWER_FOOT = 224
+const METER = 1.1892
 // </tables>
 
 // Numbers from cells: an integer mix, and ten bits of it as a number from 0 to 1.
@@ -190,21 +232,24 @@ const marginOf = (x: number) => {
   const known = step(0.001, composer.z - composer.x)
   const middle = mix(0.5, (composer.x + composer.z) * 0.5, known) * size.x
   const half = mix(392, (composer.z - composer.x) * 0.5 * size.x + 24, known)
-  return smoothstep(half - 70, half + 90, abs(x - middle))
+  return smoothstep(half - 70, half + 50, abs(x - middle))
 }
 
 // Which way up the picture of the Svg is handed to a shader is written nowhere, so it is read off the picture once:
-// the city is lit low at both sides and the sky above it is dark. 1 where the picture comes upside down. In a window
-// so wide and low that both rows are lit, it is taken as upright.
+// tools/generate.mjs draws a strip of dark green along the picture's bottom edge, under the water drawn here, and
+// nothing else in the picture is greener than it is red and blue. 1 where that strip comes at the top.
 const WEIGH = vec3(0.3, 0.55, 0.15)
 const turned = buffer({ size: [1, 1], filter: 'nearest', once: true }, (): vec4 => {
+  const edge = (1.5 * seen()) / size.y
   let low = 0
   let high = 0
-  for (const across of [0.05, 0.12, 0.2, 0.8, 0.88, 0.95]) {
-    low += dot(scene.sample(vec2(across, 0.22)).rgb, WEIGH)
-    high += dot(scene.sample(vec2(across, 0.78)).rgb, WEIGH)
+  for (const across of [0.1, 0.3, 0.5, 0.7, 0.9]) {
+    const foot = scene.sample(vec2(across, edge)).rgb
+    const head = scene.sample(vec2(across, 1 - edge)).rgb
+    low += foot.g - max(foot.r, foot.b)
+    high += head.g - max(head.r, head.b)
   }
-  return vec4(step(low * 1.5 + 0.05, high), 0, 0, 1)
+  return vec4(step(low + 0.02, high), 0, 0, 1)
 })
 
 // The pointer's light: a faint round glow that lingers a moment where the pointer was. A press does nothing more.
@@ -299,11 +344,15 @@ const rain = (q: vec2, wide: number, fall: number, long: number, salt: number, s
   return streak * step(share(h, 7), 0.5)
 }
 
+// How far the water squeezes what it shows, and at how many heights it reads it.
+const SQUEEZE = 0.33
+const STREAKS = 5
+
 const city = picture(p => {
   const q = p.point
   const unit = seen()
   // Where this pixel is in the picture: across from its left edge, and up from its bottom edge.
-  const x = WIDE * 0.5 + (q.x - size.x * 0.5) / unit
+  const x = MIDDLE + (q.x - size.x * 0.5) / unit
   const y = q.y / unit
   const margin = marginOf(q.x)
   const hush = 0.35 + 0.65 * margin
@@ -311,12 +360,26 @@ const city = picture(p => {
 
   // Where this pixel is in the picture of the Svg.
   const flip = turned.at(vec2(0, 0)).r
-  // Below the shore the picture is read a little to one side and the other, row by row and changing: the lights
-  // that lie on the water waver.
+  const under = vec2(p.uv.x, mix(p.uv.y, 1 - p.uv.y, flip))
+  // Below the shore lies the water. It shows the city above it upside down, squeezed to a third of its height, so that
+  // the lattice tower lies on it up to its main deck. Ripples run toward the window's edge, fine by the shore and broad
+  // near by. They carry each row a little to one side and the other, and what stands there is read at five heights at
+  // once, so windows and signs draw out into streaks of light.
   const wet = step(y, SHORE)
-  const waver = (sin(y * 1.7 + time * 1.5) * 2 + sin(y * 0.6 - time * 0.9 + x * 0.05) * 1.5) * wet
-  const under = vec2(p.uv.x + (waver * unit) / size.x, mix(p.uv.y, 1 - p.uv.y, flip))
-  const still = scene.sample(under).rgb
+  let still = vec3(0, 0, 0)
+  if (y < SHORE) {
+    const deep = SHORE - y
+    const swell = 6 * sqrt(deep) - time * 1.1
+    for (let k = 0; k < STREAKS; k++) {
+      const aside = (sin(swell + k * 0.7) * 1.1 + sin(swell * 0.43 + time * 1.1 + x * 0.03 + k * 0.4) * 1.7) * (0.3 + deep * 0.026)
+      const high = ((SHORE + deep / SQUEEZE + (k - 2) * (2 + deep * 0.05)) * unit) / size.y
+      still = vec3(still + scene.sample(vec2(p.uv.x + (aside * unit) / size.x, mix(high, 1 - high, flip))).rgb / STREAKS)
+    }
+    const ripple = 0.78 + 0.22 * sin(swell * 1.7 + 2.2 * sin(x * 0.031 + time * 0.3) + 1.1 * sin(x * 0.083 - time * 0.2))
+    still = vec3(still * (0.85 * exp(-deep / 120) * ripple) + vec3(0.006, 0.01, 0.018))
+  } else {
+    still = vec3(scene.sample(under).rgb)
+  }
   const bright = dot(still, WEIGH)
   // What counts as a lamp. The Svg is laid about a fifth darker than it is drawn (DIM in tools/generate.mjs), and
   // these two marks are set for that.
@@ -337,6 +400,14 @@ const city = picture(p => {
   // A soft band of light climbs the screens every seven seconds.
   const climb = mod(y - time * 38, 266) - 133
   light = vec3(light + still * lamp * exp(-(climb * climb) / 70) * 0.5 * hush)
+
+  // Writing runs along the band of light about the lattice tower's main deck: the band is the one thing there that is
+  // magenta, so it is known by its color.
+  const deck = step(abs(x - TOWER_X), 26) * step(abs(y - TOWER_FOOT - 154 * METER), 9)
+  const band = deck * smoothstep(0.03, 0.12, min(still.r, still.b) - still.g)
+  const letter = step(share(mixed(floor((x + time * 6) / 1.7), 5, 41), 0), 0.56)
+  light = vec3(light + MAGENTA * (band * letter * 0.5))
+  veil = band * (1 - letter) * 0.7
 
   // Haze drifts: slow banks of faint light between the towers, cyan to one side and violet to the other.
   const bank =
@@ -386,10 +457,10 @@ const city = picture(p => {
   const struck = step(0, since) * step(since, 0.32)
   const sign = SIGNS.at(floor(share(hs, 10) * SIGN_COUNT))
   // Only a band of the sign, 46 units high at most, so the patch that changes stays small.
-  const band = min(sign.w, 46)
-  const foot = sign.y + (sign.w - band) * share(hs, 20)
+  const patch = min(sign.w, 46)
+  const foot = sign.y + (sign.w - patch) * share(hs, 20)
   const inside =
-    step(sign.x - 4, x) * step(x, sign.x + sign.z + 4) * step(foot - 2, y) * step(y, foot + band + 2) * struck
+    step(sign.x - 4, x) * step(x, sign.x + sign.z + 4) * step(foot - 2, y) * step(y, foot + patch + 2) * struck
   // It changes once on the way: two looks, each a sixth of a second.
   const look = floor(since / 0.16)
   const hr = mixed(floor(y / 4.5), look + slot * 7, 91)
@@ -402,7 +473,7 @@ const city = picture(p => {
   broken = mix(broken, vec3(GLITCH_RED * weight), step(tone, 0.34))
   broken = mix(broken, vec3(GLITCH_PINK * weight), step(0.34, tone) * step(tone, 0.5))
   light = mix(light, broken, inside)
-  veil = inside
+  veil = mix(veil, 1, inside)
 
   // The pulse: the city's lights turn yellow and brighter, and a yellow glow rises from the horizon.
   const pulse = flash.at(vec2(0, 0)).r * (0.5 + 0.5 * margin)
@@ -410,7 +481,7 @@ const city = picture(p => {
   veil = veil + (1 - veil) * 0.55 * lamp * pulse
 
   // Behind the column of text the city runs on, but dimmed, so the words stay easy to read.
-  veil = veil + (1 - veil) * 0.4 * (1 - margin)
+  veil = veil + (1 - veil) * 0.5 * (1 - margin)
 
   // Scan lines: a fine dimming every three points, and one faint bar that rolls up the window.
   const lines = 0.5 + 0.5 * cos(q.y * 2.0944)
@@ -422,9 +493,9 @@ const city = picture(p => {
   return vec4(light + still * ((1 - veil) * wet), mix(veil, 1, wet))
 })
 
-// Flying lights. Each keeps a lane: how high it flies (units from the bottom; none above 530, as a wide, low window
-// shows the picture's lower two thirds only), how fast (units a second, to the right or with a minus to the left),
-// where on its lap it starts, and its color. A lap is 2000 units, so one crosses the picture in 35 to 70 seconds.
+// Flying lights. Each keeps a lane: how high it flies (units from the city's own foot; none above 700, as a wide, low
+// window shows the picture's lower two thirds only), how fast (units a second, to the right or with a minus to the left),
+// where on its lap it starts, and its color. A lap is 2100 units, so one crosses the picture in 35 to 70 seconds.
 const LANES = table([
   [477, 46, 0.05, 0],
   [427, -38, 0.4, 1],
@@ -442,31 +513,51 @@ const LANES = table([
   [402, -55, 0.6, 2],
   [455, 33, 0.74, 0],
   [158, -48, 0.22, 3],
+  [566, 37, 0.9, 2],
+  [603, -43, 0.14, 0],
+  [648, 31, 0.56, 1],
+  [688, -34, 0.68, 4],
 ])
-const LANE_COUNT = 16
-const LAP = 2000
+const LANE_COUNT = 20
+const LAP = 2100
+// Behind them, far off, four streets in the air: on each a line of small lights one way, pale, and one the other,
+// red, as headlights and tail lights are, with gaps here and there. A street rises and sinks along its way, and its
+// lights pass behind every tower that stands out, near or far.
+const STREETS = 4
+const STREET_LIGHTS = 56
 const CORNERS = table([[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]])
 
 const traffic = shapes(
-  { count: 6, instances: LANE_COUNT, cover: 0.02 },
+  { count: 6, instances: LANE_COUNT + STREETS * 2 * STREET_LIGHTS, cover: 0.03 },
   (vertex, instance) => {
-    const lane = LANES.at(instance)
     const unit = seen()
-    const way = lane.y > 0 ? 1 : -1
-    const x = mod(lane.z * LAP + time * lane.y, LAP) - 200
-    const y = lane.x + 7 * sin(time * 0.31 + instance * 1.7)
-    // A light dims as it passes behind a near tower that stands higher than it flies.
+    // The first ones keep the lanes; all after them are the streets' lights.
+    const far = step(LANE_COUNT - 0.5, instance)
+    const lane = LANES.at(min(instance, LANE_COUNT - 1))
+    const nth = instance - LANE_COUNT
+    const line = floor(nth / STREET_LIGHTS)
+    const street = floor(line / 2)
+    const back = line - street * 2
+    const rolled = mixed(nth, 5, 23)
+    const place = (nth - line * STREET_LIGHTS + 0.8 * share(rolled, 0)) / STREET_LIGHTS
+    const speed = mix(lane.y, (10 + 3 * street) * (1 - 2 * back), far)
+    const way = speed > 0 ? 1 : -1
+    const x = mod(mix(lane.z, place, far) * LAP + time * speed, LAP) + LEFT - 50
+    const high = 372 + 62 * street + 24 * sin(x * 0.0052 + street * 2.3) + 5 * back
+    const y = LIFT + mix(lane.x + 7 * sin(time * 0.31 + instance * 1.7), high, far)
+    // A light dims as it passes behind a tower that stands higher than it flies: a near one, and for the streets'
+    // lights the tall ones further back as well.
     let hidden = 0
     for (let i = 0; i < TOWER_COUNT; i++) {
       const tower = TOWERS.at(i)
-      hidden = max(hidden, smoothstep(tower.x - 7, tower.x + 3, x) * smoothstep(tower.y + 7, tower.y - 3, x) * step(y, tower.z))
+      hidden = max(hidden, smoothstep(tower.x - 7, tower.x + 3, x) * smoothstep(tower.y + 7, tower.y - 3, x) * step(y, tower.z) * step(tower.w, far))
     }
     const corner = CORNERS.at(vertex)
-    // The quad reaches 44 units back along the lane for the tail, and 6 ahead.
-    const along = -19 + corner.x * 25
-    const local = vec2(along, corner.y * 6)
-    const at = vec2(((x + way * local.x - WIDE * 0.5) * unit + size.x * 0.5) / size.x, ((y + local.y) * unit) / size.y)
-    return { at: vec2(at * 2 - 1), a: vec4(local, 1 - hidden, lane.w) }
+    // The quad reaches 44 units back along the lane for the tail, and 6 ahead; a far light has no tail.
+    const along = mix(-19 + corner.x * 25, corner.x * 3, far)
+    const local = vec2(along, corner.y * mix(6, 3, far))
+    const at = vec2(((x + way * local.x - MIDDLE) * unit + size.x * 0.5) / size.x, ((y + local.y) * unit) / size.y)
+    return { at: vec2(at * 2 - 1), a: vec4(local, (1 - hidden) * mix(1, step(share(rolled, 12), 0.72) * (0.5 + 0.5 * share(rolled, 5)), far), mix(lane.w, 5 + back, far)) }
   },
   spot => {
     const u = spot.a.x
@@ -479,8 +570,10 @@ const traffic = shapes(
     ink = mix(ink, MAGENTA, step(1.5, spot.a.w) * step(spot.a.w, 2.5))
     ink = mix(ink, PALE, step(2.5, spot.a.w) * step(spot.a.w, 3.5))
     ink = mix(ink, VIOLET, step(3.5, spot.a.w))
+    const far = step(4.5, spot.a.w)
+    ink = mix(ink, mix(WARM, RED, step(5.5, spot.a.w)), far)
     // Behind the words a light is only a faint mark.
-    const lit = (head + tail + halo) * spot.a.z * (0.3 + 0.7 * marginOf(spot.point.x))
+    const lit = mix(head + tail + halo, exp(-(u * u + v * v) / 0.7) * 0.6, far) * spot.a.z * (0.3 + 0.7 * marginOf(spot.point.x))
     return vec4(ink * lit, 0)
   },
 )
@@ -500,7 +593,6 @@ const railNear = (x: number) => 0.75 * (0.5 + 0.5 * railEase(x))
 // the other way: four cars with lit windows, a lamp at the nose and a small one at the tail. It brakes into the station at the tall tower,
 // stands there a few seconds and pulls out again. It runs before everything else in the picture, as the beam does,
 // so nothing hides it. Each car is a shape of its own, so the train follows the beam's curve.
-const WARM = vec3(1, 0.93, 0.72)
 const CAR_LONG = 40
 const CAR_COUNT = 4
 const TRAIN_LONG = 160
@@ -522,7 +614,7 @@ const train = shapes(
     const way = (share(h, 10) > 0.5 ? 1 : -1) * (1 - 2 * second)
     // The clock the train's place is read from stands still while the train does: it slows through the braking,
     // stops for the halt, and picks up again. The halt comes when the train's middle is at the station.
-    const reach = (way > 0 ? STATION + 80 : WIDE + 80 - STATION) + TRAIN_LONG * 0.5 * railNear(STATION)
+    const reach = (way > 0 ? STATION - LEFT : RIGHT - STATION) + 80 + TRAIN_LONG * 0.5 * railNear(STATION)
     const brakes = reach / TRAIN_FAST - BRAKE * 0.5
     const slowing = clamp(since - brakes, 0, BRAKE)
     const leaving = clamp(since - (brakes + BRAKE + HALT), 0, BRAKE)
@@ -530,7 +622,7 @@ const train = shapes(
       min(since, brakes) + slowing - (slowing * slowing) / (2 * BRAKE) + (leaving * leaving) / (2 * BRAKE) +
       max(since - (brakes + 2 * BRAKE + HALT), 0)
     const gone = clock * TRAIN_FAST
-    const nose = way > 0 ? gone - 80 : WIDE + 80 - gone
+    const nose = way > 0 ? LEFT - 80 + gone : RIGHT + 80 - gone
     const runs = step(0, since) * step(gone, WIDE + TRAIN_LONG + 240)
     // This car's middle on the beam, and the beam's slope there.
     const x = nose - way * (car + 0.5) * CAR_LONG * railNear(nose)
@@ -541,7 +633,7 @@ const train = shapes(
     // The quad reaches 50 units ahead of the car's middle, for the lamp's light, and 22 behind.
     const local = vec2(14 + corner.x * 36, 6 + corner.y * 10)
     const world = vec2(vec2(x, railTop(x)) + (ahead * (way * local.x) + vec2(-ahead.y, ahead.x) * local.y) * near)
-    const at = vec2(((world.x - WIDE * 0.5) * unit + size.x * 0.5) / size.x, (world.y * unit) / size.y)
+    const at = vec2(((world.x - MIDDLE) * unit + size.x * 0.5) / size.x, (world.y * unit) / size.y)
     // Between runs the quad is put away below the window.
     return { at: vec2(mix(vec2(-3, -3), at * 2 - 1, runs)), a: vec4(local, car, near), b: vec4(slot * 2 + second, 0, 0, 0) }
   },
@@ -582,6 +674,8 @@ const DRIVES = table([
   [0, -1, 30, 0.3],
   [0, -1, 24, 0.78],
   [0, -1, 35, 0.05],
+  [0, 1, 29, 0.33],
+  [0, -1, 27, 0.54],
   [1, 1, 31, 0.42],
   [1, 1, 25, 0.9],
   [1, 1, 36, 0.66],
@@ -594,8 +688,10 @@ const DRIVES = table([
   [1, -1, 31, 0.88],
   [1, -1, 22, 0.5],
   [1, -1, 37, 0.74],
+  [1, 1, 27, 0.8],
+  [1, -1, 30, 0.26],
 ])
-const DRIVE_COUNT = 18
+const DRIVE_COUNT = 22
 const cars = shapes(
   { count: 6, instances: DRIVE_COUNT, cover: 0.01 },
   (vertex, instance) => {
@@ -618,7 +714,7 @@ const cars = shapes(
     let hidden = 0
     for (let i = 0; i < TOWER_COUNT; i++) {
       const tower = TOWERS.at(i)
-      hidden = max(hidden, smoothstep(tower.x - 5, tower.x + 2, x) * smoothstep(tower.y + 5, tower.y - 2, x) * step(y, tower.z))
+      hidden = max(hidden, smoothstep(tower.x - 5, tower.x + 2, x) * smoothstep(tower.y + 5, tower.y - 2, x) * step(y, tower.z) * step(tower.w, 0.5))
     }
     const far = smoothstep(0, 0.25, climbed)
     const shown = smoothstep(4, 30, gone) * (1 - smoothstep(whole - 30, whole - 4, gone)) * (1 - hidden * far)
@@ -627,7 +723,7 @@ const cars = shapes(
     // Which way the car faces in the picture.
     const way = road.y * drive.y
     const big = 1 - 0.3 * far
-    const at = vec2(((x + way * local.x * big - WIDE * 0.5) * unit + size.x * 0.5) / size.x, ((y + local.y * big) * unit) / size.y)
+    const at = vec2(((x + way * local.x * big - MIDDLE) * unit + size.x * 0.5) / size.x, ((y + local.y * big) * unit) / size.y)
     return { at: vec2(at * 2 - 1), a: vec4(local, shown * (1 - 0.35 * far), 0) }
   },
   spot => {
@@ -643,7 +739,7 @@ const cars = shapes(
 // Where a point of the picture (in its own units, y up from the bottom) lies in the window, 0 to 1 across and up.
 const windowOf = (at: vec2) => {
   const unit = seen()
-  return vec2(((at.x - WIDE * 0.5) * unit + size.x * 0.5) / size.x, (at.y * unit) / size.y)
+  return vec2(((at.x - MIDDLE) * unit + size.x * 0.5) / size.x, (at.y * unit) / size.y)
 }
 
 // Screens whose picture runs or changes. Each is drawn again over its place in the Svg, reading the Svg a little
@@ -681,12 +777,20 @@ const screens = shapes(
   },
 )
 
-// Lamps that blink, on masts, landing decks, cranes, the tall tower and the bridge: each brightens and fades in its
-// own time, once in three or four seconds.
+// Lamps that blink, on masts, landing decks, cranes, the tall towers and the bridge: each brightens and fades in its
+// own time, once in three or four seconds. The last two are no lamps but the cabins in the lattice tower's shaft: one
+// goes up while the other comes down, eleven seconds a ride, and both wait a while at the ends.
+const CABINS = 2
+const RIDE = 15
 const blinks = shapes(
-  { count: 6, instances: BLINK_COUNT, cover: 0.01 },
+  { count: 6, instances: BLINK_COUNT + CABINS, cover: 0.01 },
   (vertex, instance) => {
-    const lamp = BLINKS.at(instance)
+    const cabin = step(BLINK_COUNT - 0.5, instance)
+    const which = instance - BLINK_COUNT
+    const turn = time / RIDE + which
+    const gone = smoothstep(0.13, 0.87, turn - floor(turn))
+    const rise = mix(gone, 1 - gone, mod(floor(turn), 2))
+    const lamp = vec3(mix(BLINKS.at(min(instance, BLINK_COUNT - 1)), vec3(TOWER_X - 1.6 + 3.2 * which, TOWER_FOOT + (24 + 116 * rise) * METER, 4), cabin))
     const corner = CORNERS.at(vertex)
     const local = vec2(corner * 7)
     const at = windowOf(vec2(lamp.xy + local))
@@ -699,7 +803,12 @@ const blinks = shapes(
     let ink = PALE
     ink = mix(ink, YELLOW, step(0.5, spot.a.w) * step(spot.a.w, 1.5))
     ink = mix(ink, MAGENTA, step(1.5, spot.a.w))
-    return vec4(ink * lit * (0.3 + 0.7 * marginOf(spot.point.x)), 0)
+    ink = mix(ink, RED, step(2.5, spot.a.w))
+    // A cabin: a small upright light, steady.
+    const cabin = step(3.5, spot.a.w)
+    const room = smoothstep(1.4, 0.8, abs(spot.a.x)) * smoothstep(2.6, 1.9, abs(spot.a.y)) * 0.62 + 0.12 * exp(-dot(spot.a.xy, spot.a.xy) / 12)
+    const shine = vec3(mix(ink * lit, WARM * room, cabin))
+    return vec4(shine * (0.3 + 0.7 * marginOf(spot.point.x)), 0)
   },
 )
 

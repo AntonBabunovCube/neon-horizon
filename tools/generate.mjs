@@ -13,8 +13,16 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const ARGS = process.argv.slice(2)
 const W = 1600
 const H = 1000
+// The picture is wider and taller than the city drawn here, W by H: it shows the city from further off. Beside the city
+// at each side its other end goes on, and above it there is more sky. hooks/scene.ts says these numbers again.
+const VIEW = { x: -200, y: -250, w: 2000, h: 1250 }
+/** A field from the picture's left edge to its right one. */
+const across = (y, h, look) => `<rect x="${VIEW.x}" y="${y}" width="${VIEW.w}" height="${h}" ${look}/>`
 // Where the water begins: what stands lower is under it.
 const SHORE = 944
+// How much higher the city stands in the picture than it is drawn here: the water before it is that much deeper, so it
+// can show the city upside down. Only the last step, the picture itself and the shader's tables, knows of it.
+const LIFT = 36
 // How much darker the whole picture is than it is drawn: a share of black laid over everything, 0 for none. The one
 // number to turn for a darker or a lighter backdrop; nothing of the drawing changes with it.
 const DIM = 0.2
@@ -82,13 +90,14 @@ const WINDOW_INKS = [['cyan', 34], ['pale', 12], ['warm', 30], ['yellow', 5], ['
 const FRONT_INKS = [['cyan', 3], ['magenta', 4], ['violet', 4], ['blue', 3], ['warm', 2]]
 
 // The picture is a wide view of a whole city: six layers of towers one behind another, small and many, running on
-// across the middle, where they stand lower. It fills about the lower half of what a wide, low window shows.
+// across the middle, where they stand lower, and two more layers far off behind them, paler and higher. A few giants
+// reach far above all of it. The city fills about two thirds of what a wide, low window shows.
 // The picture is made for a wide, low window with a panel at each side, as well as for a plain one. Such a window
 // shows the picture's lower two thirds only (it is fitted to the window's width and kept at its bottom edge), and of
-// those only two strips beside the column of text: about x 240 to 530 at the left and 960 to 1250 at the right, or
-// 1140 to 1600 where the right panel is shut. So nothing stands higher than about 640, and what the eye should find
-// stands in those strips: the tall tower and the station at the left, the bridge, the tower with the column of light
-// and a hologram at the right.
+// those only two strips beside the column of text: about x 100 to 460 at the left and 1000 to 1360 at the right, or
+// 1140 to 1800 where the right panel is shut. So nothing stands higher than about 740, and what the eye should find
+// stands in those strips: the tall tower and the station at the left; the bridge, the lattice tower, the tower with the
+// column of light and a hologram at the right.
 // The two sides are not alike. The left stands higher and begins nearer the middle; the right is a little lower,
 // behind the bridge.
 const LEAN = { left: { rise: 1.14, from: -0.04 }, right: { rise: 1, from: 0 } }
@@ -103,6 +112,8 @@ function profile(x, { base, rise, from, pow }) {
 const side = x => Math.abs(x - W / 2)
 
 const LAYERS = {
+  far4: { base: 306, rise: 224, from: 0, pow: 1, w: [12, 27], gap: 0, jit: [0.62, 1.24], cap: 532 },
+  far3: { base: 268, rise: 176, from: 0, pow: 1.05, w: [11, 24], gap: 0, jit: [0.72, 1.22], cap: 490 },
   far2: { base: 232, rise: 150, from: 0, pow: 1.2, w: [13, 28], gap: 0, jit: [0.74, 1.16], fill: '#16303B', cap: 430 },
   far: { base: 192, rise: 168, from: 0, pow: 1.2, w: [12, 28], gap: 0, jit: [0.72, 1.18], fill: '#12232F', cap: 410 },
   mid: { base: 152, rise: 188, from: 0.03, pow: 1.15, w: [14, 32], gap: 0.15, jit: [0.7, 1.2], fill: '#0C1622', cap: 390 },
@@ -124,8 +135,8 @@ function buildings(name) {
     if (chance(0.18)) top *= R(1.12, 1.34)
     top = Math.min(top, spec.cap)
     const b = { x, w, top, blocks: [{ x, w, top }], slant: null, antenna: null, round: 0, gate: false }
-    // The layer furthest back keeps to plain blocks and slanted roofs: it is seen as an outline only.
-    const kind = name === 'far2' ? 0.46 + rnd() * 0.54 : rnd()
+    // The layers furthest back keep to plain blocks and slanted roofs: they are seen as outlines only.
+    const kind = /^far[234]$/.test(name) ? 0.46 + rnd() * 0.54 : rnd()
     if (kind < 0.1 && w > 18) {
       // Tiers: two or three blocks, each narrower than the one beneath and set in its middle.
       let tw = w
@@ -225,7 +236,7 @@ const lit = bag()
 const ribs = bag()
 
 // The layer that stands before each: its towers hide the lower floors, which are then not drawn at all.
-const BEFORE = { far2: 'far', far: 'mid', mid: 'mid2', mid2: 'fore', fore: 'near' }
+const BEFORE = { far4: 'far3', far3: 'far2', far2: 'far', far: 'mid', mid: 'mid2', mid2: 'fore', fore: 'near' }
 
 function windows(name, list) {
   const s = WINDOWS[name]
@@ -322,9 +333,11 @@ function tiled(name, list, strength, suffix) {
   const by = ['', '', '']
   for (const b of list) {
     const k = RI(0, 2)
+    // Far off, a strip only a few floors deep is not worth its characters.
+    const least = name === 'far3' || name === 'far4' ? 16 : 6
     for (const block of b.blocks) {
       const down = block.top - profile(block.x + block.w / 2, before) * 0.7
-      if (down > 6 && block.w > 5) by[k] += `M${f0(block.x + 1.5)} ${f0(H - block.top + 2)}h${f0(block.w - 3)}v${f0(down)}h${f0(-(block.w - 3))}z`
+      if (down > least && block.w > 5) by[k] += `M${f0(block.x + 1.5)} ${f0(H - block.top + 2)}h${f0(block.w - 3)}v${f0(down)}h${f0(-(block.w - 3))}`
     }
   }
   return `<g opacity="${strength}">${by.map((d, k) => tag(d, `fill="url(#n-tile-${k}${suffix})"`)).join('')}</g>`
@@ -592,7 +605,7 @@ const megaTops = []
     const x = W / 2 + half * reach * (W / 2) - w / 2
     const top = clamp((330 + reach * R(260, 360)) * tall, 330, 560)
     megaShape += `M${f0(x)} ${H}V${f0(H - top)}h${f0(w)}V${H}z`
-    megaTops.push([Math.round(x + w / 2), Math.round(top)])
+    megaTops.push([Math.round(x + w / 2), Math.round(top), w])
     // A crown: a narrower block or two spires.
     megaShape += chance(0.5)
       ? `M${f0(x + w * 0.3)} ${f0(H - top)}v-28h${f0(w * 0.4)}v28z`
@@ -617,6 +630,9 @@ const megaTops = []
 // the haze. A shaft that steps in twice, a crown of three masts, ribs of light down its front, lines of light up its
 // edges, and a column of large panels. What stands before it hides its foot.
 const LEAD = { x: 384, w: 82, top: 392 }
+// The lattice tower, the other one the eye finds, at the right: its middle, and where its feet and its tip are, down
+// from the picture's top. It is drawn further on; what stands about it has to know its place.
+const TOWER = { x: 1095, foot: 812, top: 416 }
 const leadAds = adSet()
 let leadShape = ''
 let leadRibs = ''
@@ -683,8 +699,12 @@ for (const name of ['fore', 'near']) {
   let built = 0
   for (const b of fore) {
     if (built >= 7 || b.gate || side(b.x + b.w / 2) > 620 || b.top < 105 || b.top > 250 || !chance(0.26)) continue
-    const k = b.blocks[b.blocks.length - 1]
-    const out = b.x + b.w / 2 < W / 2 ? 1 : -1
+    // The crane that would stand before the lattice tower stands at its other side instead, on a roof further back, and
+    // reaches the other way.
+    const aside = Math.abs(b.x + b.w / 2 - TOWER.x) < 66
+    const roof = aside ? mid2.find(o => o.x > TOWER.x + 62) : b
+    const k = roof.blocks[roof.blocks.length - 1]
+    const out = b.x + b.w / 2 < W / 2 || aside ? 1 : -1
     const mx = k.x + k.w * 0.5
     const my = H - k.top
     const mast = R(22, 34)
@@ -876,11 +896,15 @@ let track = ''
 let lamps = ''
 let kerbs = ''
 const roads = []
+// Both decks lie equally high: beside the city the one goes on as the other.
+let deckTop = 0
 for (const half of [-1, 1]) {
   const from = half < 0 ? -10 : W + 10
   // The right road reaches further in: it is the deck of the bridge.
   const to = half < 0 ? W / 2 - R(230, 290) : BRIDGE.x - 232
-  const y = H - R(92, 100)
+  const high = R(92, 100)
+  if (half < 0) deckTop = high
+  const y = H - deckTop
   const left = Math.min(from, to)
   const right = Math.max(from, to)
   track += `M${f0(left)} ${f0(y)}H${f0(right)}v5H${f0(left)}z`
@@ -943,6 +967,8 @@ let railLamps = ''
 {
   let back = ''
   for (let x = -10; x <= W + 10; x += 30) {
+    // Where the beam runs level, the ends of that stretch are enough.
+    if (x > -10 && x < W + 10 && railTop(x - 30) === railTop(x) && railTop(x + 30) === railTop(x)) continue
     const y = H - railTop(x)
     rail += `${x === -10 ? 'M' : 'L'}${x} ${f(y)}`
     railLine += `${x === -10 ? 'M' : 'L'}${x} ${f(y - 0.5)}`
@@ -972,6 +998,35 @@ let stationGlow = ''
   stationLight = `M${STATION - half + 3} ${f(y - 13.8)}h${half * 2 - 6}`
   stationEdge = `M${STATION - half + 5} ${f(y + 0.6)}h${half * 2 - 10}`
   stationGlow = `<rect x="${STATION - half + 3}" y="${f(y - 13.5)}" width="${half * 2 - 6}" height="14.5" fill="${INK.warm}" opacity=".11"/>`
+}
+
+// Room before the lattice tower: what stands nearer, and would hide its legs, ends below the monorail's beam. It is cut
+// down only now, so the rest of the city, which hangs on the order of the random numbers, stays as it was.
+{
+  const top = 186
+  const line = H - top
+  const spans = []
+  for (const b of [...fore, ...near]) {
+    if (b.x + b.w < TOWER.x - 66 || b.x > TOWER.x + 60 || b.blocks.every(k => k.top <= top)) continue
+    spans.push([b.x - 9, b.x + b.w + 9])
+    for (const k of b.blocks) k.top = Math.min(k.top, top - (b.x % 7) * 2)
+    b.slant = b.antenna = null
+    b.round = 0
+  }
+  const inside = (x, y) => y < line && spans.some(([from, to]) => x >= from && x <= to)
+  // Of the light on those towers, what lay above the cut goes; an upright line that reaches below it is shortened.
+  const trim = d =>
+    d.replace(/M(-?[\d.]+) (-?[\d.]+)([^M]*)/g, (all, x, y, rest) => {
+      if (!inside(+x, +y)) return all
+      const down = rest.match(/^v([\d.]+)$/)
+      const left = down ? +y + +down[1] - line : 0
+      return left > 6 ? `M${x} ${f0(line)}v${f0(left)}` : ''
+    })
+  for (const held of [lit, ribs, edges, strips, glints]) {
+    const of = held.of
+    held.of = key => (/^mid/.test(key) ? of(key) : trim(of(key)))
+  }
+  for (let i = beacons.length - 1; i >= 0; i--) if (beacons[i].near && inside(beacons[i].x, beacons[i].y)) beacons.splice(i, 1)
 }
 
 const signPaths = (list, tone, key) => list.filter(s => s.tone === tone).map(s => s[key]).join('')
@@ -1057,6 +1112,233 @@ for (let x = -200; x < W + 200; x += R(70, 190)) {
   veil += `<rect x="${f0(x)}" y="250" width="${f0(R(26, 90))}" height="760" opacity="${f(R(0.35, 1))}"/>`
 }
 
+// The far city: two more layers of towers behind all the others, half lost in the air, with a few lit fronts and red
+// lamps on their roofs. They are drawn last, for the same reason as above.
+const far4 = buildings('far4')
+const far3 = buildings('far3')
+const farAds = bag()
+const farLamps = bag()
+for (const [list, share] of [[far4, 0.26], [far3, 0.34]]) {
+  for (const b of list) {
+    const k = b.blocks[b.blocks.length - 1]
+    if (k.top > 330 && chance(0.34)) farLamps(chance(0.7) ? 'red' : 'yellow', `M${f(k.x + k.w / 2)} ${f0(H - k.top - 1)}h.1`)
+    // None behind the column of text.
+    if (k.top < 300 || k.w < 7 || !chance(share) || (k.x + k.w > 520 && k.x < 968)) continue
+    const w = Math.min(k.w - 3, R(4, 9))
+    const tone = pick([['cyan', 4], ['yellow', 4], ['magenta', 3], ['blue', 2]])
+    let y = H - k.top + R(5, 16)
+    for (let n = RI(1, 3); n > 0; n--) {
+      const h = R(6, 20)
+      farAds(tone, box(k.x + (k.w - w) / 2, y, w, h))
+      y += h + 2
+    }
+  }
+}
+
+// The lattice tower, at the right between the bridge and the column of light: four legs that sweep together, arches
+// between them, two decks, a stepped mast. It is worked out in space, in meters, turned a little so that two of its
+// sides show, and seen from low down; then it is drawn in tenths of a unit, which takes fewer characters. Its light
+// comes from below and from within.
+const STEEL = { hot: '#FF7430', pale: '#FFE4C6', backHot: '#A2371A', backPale: '#8D7566', red: '#FF4236' }
+const METER = (TOWER.foot - TOWER.top) / 333
+// The tower's sign: where it hangs, and four glyphs of its own on a grid of 2 by 3.
+const PLATE = { x: TOWER.x - 38, y: 634, w: 14, h: 60 }
+const PLATE_GLYPHS = ['M0 0h2v2M1 0v3', 'M0 0v3h2M1 1h1', 'M0 1h2M2 0l-2 3M1 2l1 1', 'M0 3v-3h2v1h-2M2 2v1']
+const towerLamps = []
+const lattice = (() => {
+  const TURN = (24 * Math.PI) / 180
+  // How far off the eye is, and how high.
+  const FAR = 560
+  const EYE = 26
+  const at = (x, h, z) => {
+    const s = FAR / (FAR - z)
+    return [Math.round((TOWER.x + x * s * METER) * 10), Math.round((TOWER.foot - (EYE + (h - EYE) * s) * METER) * 10)]
+  }
+  /** A point on side k (0 the front left, 1 the front right, 2 and 3 the back): s across it, h high, w from the axis. */
+  const on = (k, s, h, w) => {
+    const a = (k * Math.PI) / 2 - TURN
+    return at(s * Math.cos(a) + w * Math.sin(a), h, w * Math.cos(a) - s * Math.sin(a))
+  }
+  const nums = list => list.map((n, i) => (i && n >= 0 ? ' ' : '') + n).join('')
+  /** A line through points, each said from the one before it. */
+  const run = (pts, end = '') => {
+    const rel = []
+    for (let i = 1; i < pts.length; i++) rel.push(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])
+    return `M${nums(pts[0])}l${nums(rel)}${end}`
+  }
+  // Half the width of a side at a height, and how far from its middle the arch leaves the leg.
+  const wide = h => 3 + 35 * Math.exp(-h / 76)
+  const ARCH = 42
+  const inner = h => (h >= ARCH ? 0 : (wide(h) - 9) * Math.sqrt(1 - (h / ARCH) ** 2.6))
+  const left = (k, h) => on(k, -wide(h), h, wide(h))
+  const right = (k, h) => on(k, wide(h), h, wide(h))
+  const middle = (k, h) => on(k, 0, h, wide(h))
+  // The heights at which the beams meet: up the legs, up the shaft to the main deck, and on to the upper one.
+  const LEG = [0, 8, 16, 24, 31, 37, 42]
+  const LOW = [50, 62.5, 74.5, 86, 96.5, 106.5, 115.5, 124, 132, 139.5, 147]
+  const HIGH = [157, 167, 177, 186.5, 196, 205, 213.5, 222, 230, 238, 246]
+  const even = LOW.filter((_, i) => i % 2 === 0)
+  const lines = bag()
+  const archOf = k => {
+    const hs = [0, 8, 16, 24, 30, 35, 38.5, 41]
+    const half = sign => hs.map(h => on(k, sign * inner(h), h, wide(h)))
+    return [...half(-1), on(k, 0, ARCH, wide(ARCH)), ...half(1).reverse()]
+  }
+  /** A line that goes from one edge to the other and back, a step higher each time. */
+  const zigzag = (k, hs, one, other) => run(hs.map((h, i) => (i % 2 ? other : one)(k, h)))
+  for (const k of [0, 1, 2, 3]) {
+    const back = k > 1
+    const fine = back ? 'back' : 'fine'
+    for (const sign of [-1, 1]) {
+      const outer = (q, h) => on(q, sign * wide(h), h, wide(h))
+      const arch = (q, h) => on(q, sign * inner(h), h, wide(h))
+      lines(fine, zigzag(k, [...LEG, 50], outer, arch))
+      if (back) continue
+      lines(fine, zigzag(k, LEG, arch, outer))
+      for (const h of LEG.slice(1, 5)) lines(fine, run([outer(k, h), arch(k, h)]))
+    }
+    lines(back ? 'back' : 'arch', run(archOf(k)))
+    // The shaft: large crosses, two fields high, and small ones between them on the two sides that show.
+    lines(back ? 'back' : 'main', zigzag(k, even, left, right) + zigzag(k, even, right, left))
+    if (!back) lines(fine, zigzag(k, LOW, middle, left) + zigzag(k, LOW, middle, right))
+    // Above the main deck: a cross to each field, two fields white, two orange, and so on.
+    for (let i = 0; i + 1 < HIGH.length; i += 2) {
+      const part = HIGH.slice(i, i + 3)
+      lines((back ? 'back' : 'main') + (i % 4 ? '' : 'Pale'), zigzag(k, part, left, right) + zigzag(k, part, right, left))
+    }
+  }
+  const front = h => run([left(0, h), right(0, h), right(1, h)])
+  LOW.forEach((h, i) => {
+    lines(i % 2 ? 'fine' : 'main', front(h))
+    if (i % 2 === 0) lines('back', run([left(0, h), left(3, h), right(1, h)]))
+  })
+  HIGH.forEach((h, i) => lines(Math.floor(Math.min(i, 9) / 2) % 2 ? 'main' : 'mainPale', front(h)))
+  // The belt over the arches.
+  lines('main', front(45))
+  for (const [k, n] of [[0, 10], [1, 6]]) lines('fine', run(Array.from({ length: n + 1 }, (_, i) => on(k, ((2 * i) / n - 1) * wide(47), i % 2 ? 50 : 45, wide(47)))))
+  const UPTO = [...LEG, ...LOW]
+  for (const corner of [h => left(0, h), h => right(0, h), h => right(1, h)]) {
+    lines('chord', run(UPTO.map(corner)))
+    for (let i = 0; i + 1 < HIGH.length; i += 2) lines(i % 4 ? 'chord' : 'chordPale', run(HIGH.slice(i, i + 3).map(corner)))
+  }
+  lines('back', run(UPTO.map(h => left(3, h))))
+  /** A side as a field, less the arch: what the light within the lattice fills. */
+  const field = k =>
+    run([...UPTO.map(h => left(k, h)), ...[...UPTO].reverse().map(h => right(k, h)), ...archOf(k).reverse()], 'z') +
+    run([...HIGH.map(h => left(k, h)), ...[...HIGH].reverse().map(h => right(k, h))], 'z')
+  // The shaft the cabins run in (the shader sends them up and down), and the hall between the legs.
+  const core = run([at(-3.2, 20, 0), at(-3.2, 148, 0), at(3.2, 148, 0), at(3.2, 20, 0)], 'z')
+  const T = 16
+  const around = (h, by = 0) => run([on(0, by - T, h, T), on(0, T - by, h, T)]) + run([on(1, by - T, h, T), on(1, T - by, h, T)])
+  const hall = run([on(0, -T, 0, T), on(0, -T, 19, T), on(0, T, 19, T), on(1, T, 19, T), on(1, T, 0, T), on(0, T, 0, T)], 'z')
+  // The decks: eight-sided, seen from below. `rim` is the edge that shows, from the left to the right.
+  const MAIN = [16.2, 5.4]
+  const UPPER = [7.4, 2.5]
+  const ROOF = [9.4, 3.2]
+  const rim = (a, c, h) => [on(3, a - c, h, a), on(0, c - a, h, a), on(0, a - c, h, a), on(1, c - a, h, a), on(1, a - c, h, a)]
+  const floor = (a, c, h) => run([0, 1, 2, 3].flatMap(k => [on(k, c - a, h, a), on(k, a - c, h, a)]), 'z')
+  const wall = (a, c, low, high) => run([...rim(a, c, high), ...rim(a, c, low).reverse()], 'z')
+  const shade = (a, c, low, high) => run([on(1, c - a, high, a), on(1, a - c, high, a), on(1, a - c, low, a), on(1, c - a, low, a)], 'z')
+  const w = (width, dashes) => `stroke-width="${width}"${dashes ? ` stroke-dasharray="${dashes}"` : ''}`
+  // The mast, in steps, orange and white by turns, with short bars across it.
+  const mast = [[253, 263, 2.7], [263, 277, 2], [277, 291, 1.6], [291, 305, 1.2], [305, 319, 0.8], [319, 333, 0.4]]
+    .map(([low, high, r], i) => `<path d="${run([at(0, low, 0), at(0, high, 0)])}" stroke="${i % 2 ? STEEL.pale : STEEL.hot}" ${w(Math.round(r * 20 * METER))}/>`)
+    .join('')
+  let bars = ''
+  for (let h = 265; h < 318; h += 3.6) {
+    const r = h < 277 ? 3.3 : h < 291 ? 2.8 : h < 305 ? 2.2 : 1.6
+    bars += run([at(-r, h, 0), at(r, h, 0)])
+  }
+  const lamps = [at(0, 333, 0), rim(...MAIN, 160)[0], rim(...MAIN, 160)[4]]
+  for (const [x, y] of lamps) towerLamps.push({ x: x / 10, y: y / 10, tone: 'red' })
+  const holds = [641, 664, 687].map((y, i) => `M${PLATE.x + PLATE.w} ${y}h${9 - 2 * i}`).join('')
+  const glyphs = PLATE_GLYPHS.map((d, i) => `<path transform="translate(${PLATE.x + 3.5} ${f(PLATE.y + 4.5 + i * 13.6)})scale(3.5 3.3)" d="${d}"/>`).join('')
+  const plate = box(PLATE.x, PLATE.y, PLATE.w, PLATE.h)
+  return (
+    `<ellipse cx="${TOWER.x}" cy="640" rx="84" ry="290" fill="url(#n-hush)"/>` +
+    `<ellipse cx="${TOWER.x}" cy="770" rx="130" ry="110" fill="url(#n-ember)"/>` +
+    `<g transform="scale(.1)" fill="none" stroke-linejoin="round">` +
+    `<defs>${tag(lines.of('chord'), 'id="n-chord"')}${tag(field(0), 'id="n-side-l"')}${tag(field(1), 'id="n-side-r"')}</defs>` +
+    `<g fill="#0A0C13" opacity=".62"><use href="#n-side-l"/><use href="#n-side-r"/></g>` +
+    tag(lines.of('back'), `stroke="${STEEL.backHot}" ${w(6)} opacity=".8"`) +
+    tag(lines.of('backPale'), `stroke="${STEEL.backPale}" ${w(6)} opacity=".8"`) +
+    tag(core, `fill="#FF9A4D" opacity=".16"`) +
+    tag(hall, `fill="#0B111A"`) +
+    tag(around(4, 1) + around(8.5, 1) + around(13, 1), `stroke="${INK.warm}" ${w(17, '15 9 15 9 15 30')} opacity=".75"`) +
+    tag(around(18), `stroke="${INK.cyan}" ${w(9)} opacity=".8"`) +
+    mast +
+    tag(bars, `stroke="${STEEL.pale}" ${w(5)} opacity=".7"`) +
+    tag(run([at(0.9, 253, 0), at(0.55, 305, 0)]), `stroke="#000" ${w(12)} opacity=".3"`) +
+    tag(floor(...MAIN, 147) + floor(...UPPER, 244.5), `fill="url(#n-floor)"`) +
+    `<use href="#n-side-l" fill="url(#n-inner)"/><use href="#n-side-r" fill="url(#n-inner)" opacity=".5"/>` +
+    `<g id="n-lattice" fill="none" stroke-linejoin="round" stroke="url(#n-steel)">` +
+    tag(lines.of('fine'), `${w(5)} opacity=".62"`) +
+    tag(lines.of('main'), w(9)) +
+    tag(lines.of('arch'), w(15)) +
+    `<use href="#n-chord" ${w(20)} stroke-linecap="round"/>` +
+    `<g stroke="${STEEL.pale}">${tag(lines.of('mainPale'), w(9))}${tag(lines.of('chordPale'), w(17))}<use href="#n-chord" ${w(6)} opacity=".75"/></g>` +
+    `</g>` +
+    `<use href="#n-side-r" fill="#05070C" opacity=".34"/>` +
+    tag(wall(...ROOF, 158, 163.4) + wall(...MAIN, 147, 159.4) + wall(...UPPER, 244.5, 254), `fill="#1D2836"`) +
+    tag(shade(...MAIN, 147, 159.4) + shade(...UPPER, 244.5, 254), `fill="#000" opacity=".42"`) +
+    `<g id="n-decks" fill="none" stroke-linejoin="round">` +
+    tag(run(rim(...MAIN, 150)) + run(rim(...MAIN, 156)) + run(rim(...UPPER, 249.4)), `stroke="#FFF0D2" ${w(27, '21 8')}`) +
+    tag(run(rim(...MAIN, 160)) + run(rim(...UPPER, 254.4)) + run(rim(...ROOF, 163.8)), `stroke="${INK.cyan}" ${w(10)}`) +
+    // A band of light between the two rows of windows: the shader runs writing along it.
+    tag(run(rim(...MAIN, 153)), `stroke="${INK.magenta}" ${w(13)} opacity=".62"`) +
+    tag(run(rim(...MAIN, 147)) + run(rim(...UPPER, 244.5)), `stroke="#FFC485" ${w(10)}`) +
+    tag(lamps.map(([x, y]) => `M${x} ${y}h1`).join(''), `stroke="${STEEL.red}" ${w(30)} stroke-linecap="round"`) +
+    `</g></g>` +
+    `<use href="#n-lattice" filter="url(#n-tight)" opacity=".7"/><use href="#n-lattice" filter="url(#n-bloom)" opacity=".8"/><use href="#n-decks" filter="url(#n-tight)" opacity=".9"/>` +
+    tag(holds, `stroke="#6B5A1A" stroke-width="1.2"`) +
+    `<path d="${plate}" fill="${INK.yellow}" filter="url(#n-blur)" opacity=".3"/>` +
+    `<g stroke="${INK.yellow}"><path d="${plate}" fill="#0A0903" stroke-width="1.2"/><g fill="none" stroke-width=".6" stroke-linecap="square">${glyphs}</g></g>` +
+    // The rise it stands on.
+    `<path d="M${TOWER.x - 100} ${H}V838l24 -14l16 -11l14 2l14 -5l20 2l22 -4l24 3l22 -2l16 4l18 10l26 14V${H}z" fill="#070B12"/>`
+  )
+})()
+
+// Behind even those a few giants, twice as high as most of the city, hardly paler than the sky. They fill the sky at
+// both sides of the text. None stands behind the lattice tower, whose outline stays clear. Each: where, how wide, how
+// high, and its shape (0 with a step, 1 a pair joined by bridges, 2 with a slanted roof, 3 drawn in toward its top).
+const GIANTS = [
+  [-176, 62, 640, 0], [-66, 48, 706, 3], [96, 66, 668, 1], [196, 40, 604, 2], [308, 58, 690, 0], [548, 50, 560, 2],
+  [1246, 44, 622, 2], [1306, 72, 700, 1], [1420, 46, 640, 3], [1546, 60, 716, 0], [1650, 44, 610, 2], [1716, 70, 684, 1],
+]
+let giants = ''
+let giantRooms = ''
+const giantLines = bag()
+let giantLamps = ''
+for (const [x, w, tall, shape] of GIANTS) {
+  const y = H - tall
+  const lamp = (lx, ly) => (giantLamps += `M${f(lx)} ${f(ly)}h.1`)
+  const rooms = (rx, ry, rw) => (giantRooms += `M${f0(rx)} ${f0(ry)}h${f0(rw)}v${f0(H - 330 - ry)}h${-f0(rw)}`)
+  if (shape === 0) {
+    giants += `M${x} ${H}V${y + 74}h${f0(w * 0.24)}V${y}h${f0(w * 0.5)}v38h${f0(w * 0.26)}V${H}z`
+    rooms(x + w * 0.3, y + 10, w * 0.38)
+    giantLines('cyan', `M${f0(x + w * 0.24)} ${y}v190`)
+    lamp(x + w * 0.5, y - 2)
+  } else if (shape === 1) {
+    const a = w * 0.36
+    giants += `M${x} ${H}V${y}h${f0(a)}V${H}zM${f0(x + w - a)} ${H}V${y + 34}h${f0(a)}V${H}zM${x} ${y + 96}h${w}v9h${-w}zM${x} ${y + 190}h${w}v9h${-w}z`
+    rooms(x + 3, y + 8, a - 6)
+    rooms(x + w - a + 3, y + 42, a - 6)
+    giantLines('magenta', `M${x} ${y + 95}h${w}M${x} ${y + 189}h${w}`)
+    lamp(x + a / 2, y - 2)
+    lamp(x + w - a / 2, y + 32)
+  } else if (shape === 2) {
+    giants += `M${x} ${H}V${y + 44}l${w} -44V${H}z`
+    rooms(x + 4, y + 50, w - 8)
+    giantLines('blue', `M${x} ${y + 44}l${w} -44v170`)
+    lamp(x + w, y - 2)
+  } else {
+    giants += `M${x} ${H}L${f0(x + w * 0.24)} ${y + 40}h${f0(w * 0.2)}V${y - 30}h2V${y + 40}h${f0(w * 0.26)}L${x + w} ${H}z`
+    rooms(x + w * 0.27, y + 60, w * 0.42)
+    giantLines('violet', `M${f0(x + w * 0.24)} ${y + 40}h${f0(w * 0.5)}M${f0(x + w * 0.2)} ${y + 130}h${f0(w * 0.58)}`)
+    lamp(x + w * 0.46, y - 32)
+  }
+}
+
 const fade = (id, stops, attrs) =>
   `<linearGradient id="${id}" ${attrs}>${stops.map(([at, color, strength]) => `<stop offset="${at}" stop-color="${color}"${strength === undefined ? '' : ` stop-opacity="${strength}"`}/>`).join('')}</linearGradient>`
 const glow = (id, color, strength, attrs = '') =>
@@ -1064,9 +1346,14 @@ const glow = (id, color, strength, attrs = '') =>
 const DOWN = 'x1="0" y1="0" x2="0" y2="1"'
 const UP = 'x1="0" y1="1" x2="0" y2="0"'
 const dome = 'cx=".5" cy="1" r=".5"'
+// From the lattice tower's feet to its tip, in the tenths it is drawn in.
+const TOWER_RISE = `gradientUnits="userSpaceOnUse" x1="0" y1="${TOWER.foot * 10}" x2="0" y2="${TOWER.top * 10}"`
 
-const svg =
-  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="100%" height="100%" preserveAspectRatio="xMidYMax slice">` +
+// Where the water begins in the picture itself.
+const WATER = SHORE - LIFT
+
+const whole =
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${VIEW.x} ${VIEW.y} ${VIEW.w} ${VIEW.h}" width="100%" height="100%" preserveAspectRatio="xMidYMax slice">` +
   `<title>Neon Horizon</title>` +
   `<defs>` +
   fade('n-sky', [[0, '#07070B'], [0.5, '#0A0A0F'], [1, '#0C1424']], DOWN) +
@@ -1076,8 +1363,22 @@ const svg =
   fade('n-far2', [[0, '#1C4250'], [1, '#15303B']], `gradientUnits="userSpaceOnUse" x1="0" y1="${H}" x2="0" y2="${H - 400}"`) +
   fade('n-far', [[0, '#173440'], [1, '#12242F']], `gradientUnits="userSpaceOnUse" x1="0" y1="${H}" x2="0" y2="${H - 380}"`) +
   fade('n-mid', [[0, '#10242E'], [1, '#0C1823']], `gradientUnits="userSpaceOnUse" x1="0" y1="${H}" x2="0" y2="${H - 360}"`) +
-  TILES.join('') + tilesAt('far2', 0.72) + tilesAt('far', 0.86) +
-  fade('n-dusk', [[0, INK.violet, 0.15], [0.5, INK.violet, 0.05], [1, INK.violet, 0]], UP) +
+  fade('n-giant', [[0, '#0F1F29'], [0.6, '#0B151D'], [1, '#090F15']], `gradientUnits="userSpaceOnUse" x1="0" y1="${H - 330}" x2="0" y2="${H - 720}"`) +
+  // The far city is paler still toward its foot, where the haze is thickest.
+  fade('n-far4', [[0, '#142D38'], [0.55, '#0F1F2A'], [1, '#0A1119']], `gradientUnits="userSpaceOnUse" x1="0" y1="${H - 180}" x2="0" y2="${H - 560}"`) +
+  fade('n-far3', [[0, '#16333F'], [0.6, '#11242F'], [1, '#0D1822']], `gradientUnits="userSpaceOnUse" x1="0" y1="${H - 160}" x2="0" y2="${H - 520}"`) +
+  // The lattice tower: its steel, brightest where the lamps at its feet and under its decks reach, and the light within.
+  fade('n-steel', [[0, '#FFB868'], [0.07, '#FF8A3D'], [0.2, '#FF5A22'], [0.32, '#FF5420'], [0.42, '#FFB877'], [0.47, '#FF9A55'], [0.55, '#FF6426'], [0.7, '#FF7A35'], [1, '#FF8F4A']], TOWER_RISE) +
+  fade('n-inner', [[0, '#FF9A48', 0.5], [0.1, '#FF6A28', 0.26], [0.26, '#FF5A20', 0.14], [0.43, '#FFA25A', 0.55], [0.48, '#FFB070', 0.42], [0.58, '#FF8A4A', 0.14], [0.73, '#FFB070', 0.4], [1, '#FFB070', 0]], TOWER_RISE) +
+  fade('n-floor', [[0, '#8E3412'], [1, '#FF9A50']], DOWN) +
+  glow('n-ember', '#FF6A2A', 0.24) +
+  glow('n-hush', '#04070C', 0.62) +
+  `<filter id="n-tight" x="-20%" y="-5%" width="140%" height="110%"><feGaussianBlur stdDeviation="1.7"/></filter>` +
+  // Thin cloud in the sky, lit a little by the city.
+  `<filter id="n-smog" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".003 .011" numOctaves="4" seed="11"/><feColorMatrix values="0 0 0 0 .13 0 0 0 0 .38 0 0 0 0 .45 2.6 0 0 0 -1.02"/><feComposite in2="SourceGraphic" operator="in"/></filter>` +
+  fade('n-air', [[0, '#fff', 0], [0.6, '#fff', 1]], DOWN) +
+  TILES.join('') + tilesAt('far4', 0.5) + tilesAt('far3', 0.6) + tilesAt('far2', 0.72) + tilesAt('far', 0.86) +
+  fade('n-dusk', [[0, '#2A6E8C', 0.12], [0.5, '#2A6E8C', 0.05], [1, '#2A6E8C', 0]], UP) +
   fade('n-mist', [[0, '#7FE9F5', 0.14], [1, '#7FE9F5', 0]], UP) +
   fade('n-sheet', [[0, INK.pale, 0], [0.5, INK.pale, 0.05], [1, INK.pale, 0]], 'x1="0" y1="0" x2="1" y2="0"') +
   fade('n-fade', [[0.25, '#000'], [0.8, '#fff']], DOWN) +
@@ -1091,11 +1392,11 @@ const svg =
   ['cyan', 'teal', 'yellow', 'magenta', 'violet', 'blue'].map(tone => fade(`n-wash-${tone}`, [[0, INK[tone], 0.2], [1, INK[tone], 0]], DOWN)).join('') +
   fade('n-rail', [[0, '#04060A'], [0.5, '#16323D'], [1, '#04060A']], `gradientUnits="userSpaceOnUse" x1="${RAIL.at - RAIL.flat - RAIL.rise}" y1="0" x2="${RAIL.at + RAIL.flat + RAIL.rise}" y2="0"`) +
   fade('n-shaft', [[0, '#8FF3FF', 0], [0.55, '#8FF3FF', 0.1], [1, '#8FF3FF', 0.36]], `gradientUnits="userSpaceOnUse" x1="0" y1="150" x2="0" y2="${H - SHAFT.top - 26}"`) +
-  fade('n-lead', [[0, '#0D1B26'], [0.5, '#0A121E'], [1, '#0B1020']], `gradientUnits="userSpaceOnUse" x1="0" y1="${H}" x2="0" y2="60"`) +
+  fade('n-lead', [[0, '#0D1B26'], [0.42, '#0B1420'], [0.6, '#16283A'], [1, '#1E3448']], `gradientUnits="userSpaceOnUse" x1="0" y1="${H}" x2="0" y2="60"`) +
   fade('n-deep', [[0, '#05070D', 0.86], [1, '#03040A', 0.97]], DOWN) +
   glow('n-dome', INK.cyan, 0.15, dome) +
-  glow('n-dome-m', INK.magenta, 0.13, dome) +
-  glow('n-dome-v', INK.violet, 0.16, dome) +
+  glow('n-dome-m', '#1FA7B8', 0.12, dome) +
+  glow('n-dome-v', '#1C7F9A', 0.14, dome) +
   `<radialGradient id="n-dawn" ${dome}><stop offset="0" stop-color="${INK.yellow}" stop-opacity=".24"/><stop offset=".6" stop-color="${INK.yellow}" stop-opacity=".07"/><stop offset="1" stop-color="${INK.yellow}" stop-opacity="0"/></radialGradient>` +
   glow('n-pool-c', INK.cyan, 0.2) +
   glow('n-pool-y', INK.yellow, 0.17) +
@@ -1103,7 +1404,8 @@ const svg =
   glow('n-pool-v', INK.violet, 0.22) +
   `<mask id="n-low"><rect width="${W}" height="${H}" fill="url(#n-fade)"/></mask>` +
   `<mask id="n-high"><rect width="${W}" height="${H}" fill="url(#n-lost)"/></mask>` +
-  `<mask id="n-wet"><rect y="${SHORE}" width="${W}" height="${H - SHORE}" fill="#fff"/></mask>` +
+  `<mask id="n-wet">${across(WATER, H - WATER, 'fill="#fff"')}</mask>` +
+  `<clipPath id="n-beside"><path d="M${VIEW.x} ${VIEW.y}H0V${H}H${VIEW.x}zM${W} ${VIEW.y}h${VIEW.w - W + VIEW.x}V${H}H${W}z"/></clipPath>` +
   `<pattern id="n-led" width="4" height="3.2" patternUnits="userSpaceOnUse"><rect width="4" height="1.1" fill="#000" opacity=".3"/></pattern>` +
   `<filter id="n-blur" x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur stdDeviation="5"/></filter>` +
   `<filter id="n-bloom" x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur stdDeviation="16"/></filter>` +
@@ -1112,9 +1414,10 @@ const svg =
   `<pattern id="n-ripple" width="23" height="5" patternUnits="userSpaceOnUse"><rect width="15" height="1.3" fill="#03040A" opacity=".7"/><rect x="9" y="2.6" width="14" height="1" fill="#03040A" opacity=".5"/></pattern>` +
   `<filter id="n-smear" x="-5%" y="-20%" width="110%" height="140%"><feGaussianBlur stdDeviation="1.6 9"/></filter>` +
   `</defs>` +
-  `<rect width="${W}" height="${H}" fill="url(#n-sky)"/>` +
-  // The city's light on the sky: a wide low dome of cyan, magenta and violet over the towers at the sides, and a
-  // yellow glow low at the horizon.
+  across(VIEW.y, VIEW.h, 'fill="url(#n-sky)"') +
+  `<g transform="translate(0 ${-LIFT})">` +
+  // The city's light on the sky: a wide low dome of cyan and petrol over the towers at the sides, and a yellow
+  // glow low at the horizon.
   `<ellipse cx="800" cy="1000" rx="1100" ry="330" fill="url(#n-dome)"/>` +
   `<ellipse cx="60" cy="1000" rx="560" ry="660" fill="url(#n-dome)"/>` +
   `<ellipse cx="1540" cy="1000" rx="560" ry="660" fill="url(#n-dome)"/>` +
@@ -1124,6 +1427,19 @@ const svg =
   `<ellipse cx="40" cy="1000" rx="300" ry="560" fill="url(#n-dome-m)"/>` +
   `<ellipse cx="1130" cy="1000" rx="520" ry="230" fill="url(#n-dawn)"/>` +
   `<ellipse cx="330" cy="1000" rx="360" ry="170" fill="url(#n-dawn)"/>` +
+  tag(giants, `fill="url(#n-giant)"`) +
+  tag(giantRooms, `fill="url(#n-tile-1-far4)" opacity=".2"`) +
+  `<g fill="none" stroke-linecap="round" opacity=".34">${giantLines.keys().map(tone => tag(giantLines.of(tone), `stroke="${INK[tone]}"`)).join('')}</g>` +
+  tag(giantLamps, `fill="none" stroke="${STEEL.red}" stroke-width="2.6" stroke-linecap="round" opacity=".7"`) +
+  across(170, 630, 'fill="url(#n-air)" filter="url(#n-smog)" opacity=".24"') +
+  `<g id="n-city">` +
+  tag(silhouette(far4), `fill="url(#n-far4)"`) +
+  tiled('far4', far4, 0.26, '-far4') +
+  `<rect y="430" width="${W}" height="570" fill="url(#n-haze)" opacity=".22"/>` +
+  tag(silhouette(far3), `fill="url(#n-far3)"`) +
+  tiled('far3', far3, 0.32, '-far3') +
+  `<g opacity=".5"><g id="n-far-ads">${TONES.map(tone => tag(farAds.of(tone), `fill="${INK[tone]}"`)).join('')}</g><use href="#n-far-ads" filter="url(#n-blur)"/></g>` +
+  `<g fill="none" stroke-linecap="round" stroke-width="2.2" opacity=".7">${tag(farLamps.of('red'), `stroke="${STEEL.red}"`)}${tag(farLamps.of('yellow'), `stroke="${INK.yellow}"`)}</g>` +
   tag(silhouette(far2), `fill="url(#n-far2)"`) +
   tiled('far2', far2, 0.34, '-far2') +
   // The great towers, fading upward, with their columns of panels.
@@ -1151,6 +1467,22 @@ const svg =
   tag(dots(beacons.filter(b => !b.near), 1.1), `fill="${INK.pale}"`) +
   `</g>` +
   `<rect y="540" width="${W}" height="460" fill="url(#n-haze)"/>` +
+  tag(holoTowers, `fill="#0A0F1C"`) +
+  tag(silhouette(mid2), `fill="${LAYERS.mid2.fill}"`) +
+  windowTags('mid2') +
+  tag(dimEdges2, `fill="none" stroke="${INK.cyan}" stroke-width=".7" opacity=".34"`) +
+  `<rect y="640" width="${W}" height="360" fill="url(#n-haze)" opacity=".5"/>` +
+  // The tower with the column of light.
+  tag(shaftLight, `fill="url(#n-shaft)" filter="url(#n-blur)"`) +
+  tag(shaftTower, `fill="#0A0F1C"`) +
+  `<rect x="${SHAFT.x + 1}" y="${H - SHAFT.top + 1}" width="1.4" height="${SHAFT.top - 120}" fill="${INK.cyan}" opacity=".7"/>` +
+  `<rect x="${SHAFT.x + SHAFT.w - 2.4}" y="${H - SHAFT.top + 1}" width="1.4" height="${SHAFT.top - 120}" fill="${INK.cyan}" opacity=".7"/>` +
+  lattice +
+  tag(silhouette(fore), `fill="${LAYERS.fore.fill}"`) +
+  tag(extras.fore, `fill="${LAYERS.fore.fill}"`) +
+  tag(cranes, `fill="none" stroke="#0A111C" stroke-width="1.7" stroke-linejoin="round"`) +
+  tag(dots(pads.filter(o => !o.near), 1.3), `fill="${INK.magenta}" opacity=".85"`) +
+  windowTags('fore') +
   // The tower that stands over all, with what it carries.
   tag(leadShape, `fill="url(#n-lead)"`) +
   tag(leadRibs, `fill="none" stroke="${INK.violet}" stroke-width=".8" opacity=".42"`) +
@@ -1164,21 +1496,6 @@ const svg =
   TONES.map(tone => tag(leadEdges.of(tone), `stroke="${INK[tone]}" stroke-width="1.3" opacity=".8"`)).join('') +
   ['yellow', 'magenta'].map(tone => tag(dots(leadBeacons.filter(o => o.tone === tone), 1.6), `fill="${INK[tone]}" stroke="none"`)).join('') +
   `</g>` +
-  tag(holoTowers, `fill="#0A0F1C"`) +
-  tag(silhouette(mid2), `fill="${LAYERS.mid2.fill}"`) +
-  windowTags('mid2') +
-  tag(dimEdges2, `fill="none" stroke="${INK.cyan}" stroke-width=".7" opacity=".34"`) +
-  `<rect y="640" width="${W}" height="360" fill="url(#n-haze)" opacity=".5"/>` +
-  tag(silhouette(fore), `fill="${LAYERS.fore.fill}"`) +
-  tag(extras.fore, `fill="${LAYERS.fore.fill}"`) +
-  tag(cranes, `fill="none" stroke="#0A111C" stroke-width="1.7" stroke-linejoin="round"`) +
-  tag(dots(pads.filter(o => !o.near), 1.3), `fill="${INK.magenta}" opacity=".85"`) +
-  windowTags('fore') +
-  // The tower with the column of light.
-  tag(shaftLight, `fill="url(#n-shaft)" filter="url(#n-blur)"`) +
-  tag(shaftTower, `fill="#0A0F1C"`) +
-  `<rect x="${SHAFT.x + 1}" y="${H - SHAFT.top + 1}" width="1.4" height="${SHAFT.top - 120}" fill="${INK.cyan}" opacity=".7"/>` +
-  `<rect x="${SHAFT.x + SHAFT.w - 2.4}" y="${H - SHAFT.top + 1}" width="1.4" height="${SHAFT.top - 120}" fill="${INK.cyan}" opacity=".7"/>` +
   washTags('fore') +
   `<g opacity=".7">` +
   `<use href="#n-fore-ads" filter="url(#n-spill)" opacity=".3"/>` +
@@ -1213,25 +1530,58 @@ const svg =
   tag(station, `fill="#04060A"`) +
   tag(rail, `fill="url(#n-rail)"`) +
   tag(railLine, `fill="none" stroke="${INK.cyan}" stroke-width=".9" opacity=".24"`) +
-  // The water: dark, with the lights above it drawn again upside down, squeezed and smeared.
-  `<rect y="${SHORE}" width="${W}" height="${H - SHORE}" fill="url(#n-deep)"/>` +
-  `<g mask="url(#n-wet)"><g transform="matrix(1 0 0 -.45 0 ${f(SHORE * 1.45)})" filter="url(#n-smear)" opacity=".38">` +
-  `<use href="#n-holos"/><use href="#n-ads"/><use href="#n-fore-ads"/><use href="#n-neon"/>` +
-  `</g></g>` +
-  `<rect y="${SHORE}" width="${W}" height="${H - SHORE}" fill="url(#n-ripple)"/>` +
-  `<rect y="${SHORE - 0.6}" width="${W}" height="1.2" fill="${INK.cyan}" opacity=".22"/>` +
   `<rect y="${SHORE - 70}" width="${W}" height="70" fill="url(#n-mist)"/>` +
-  (DIM > 0 ? `<rect width="${W}" height="${H}" fill="#000" opacity="${DIM}"/>` : '') +
+  `</g>` +
+  // Beside the city it goes on with its own other end, up to the picture's edges.
+  `<g clip-path="url(#n-beside)"><use href="#n-city" x="${-W}"/><use href="#n-city" x="${W}"/></g>` +
+  `</g>` +
+  // The water: dark, with the lights above it drawn again upside down, squeezed and smeared. Where the shader plays it
+  // shows the whole city there instead.
+  across(WATER, H - WATER, 'fill="url(#n-deep)"') +
+  `<g mask="url(#n-wet)"><g transform="matrix(1 0 0 -.45 0 ${f(WATER + SHORE * 0.45)})" filter="url(#n-smear)" opacity=".38">` +
+  `<g id="n-lit"><use href="#n-holos"/><use href="#n-ads"/><use href="#n-fore-ads"/><use href="#n-neon"/></g><g transform="scale(.1)"><use href="#n-lattice"/></g>` +
+  `<g clip-path="url(#n-beside)"><use href="#n-lit" x="${-W}"/><use href="#n-lit" x="${W}"/></g>` +
+  `</g></g>` +
+  across(WATER, H - WATER, 'fill="url(#n-ripple)"') +
+  across(WATER - 0.6, 1.2, `fill="${INK.cyan}" opacity=".22"`) +
+  (DIM > 0 ? across(VIEW.y, VIEW.h, `fill="#000" opacity="${DIM}"`) : '') +
+  // A strip of dark green along the bottom edge tells the shader which way up it is handed the picture: nothing else here
+  // is greener than it is red and blue. The water the shader draws covers it.
+  across(H - 3, 3, 'fill="#002800"') +
   `</svg>`
+
+// Gradients that nothing refers to go: which are used hangs on what the random numbers drew.
+const svg = whole.replace(/<(linear|radial)Gradient id="([^"]+)".*?<\/\1Gradient>/g, (all, _, id) => (whole.includes(`#${id}`) ? all : ''))
+
+// The app refuses an Svg any longer than this, and then shows nothing at all.
+if (svg.length > 131072) throw new Error(`The picture has ${svg.length} characters; 131072 are the most an Svg may have.`)
 
 // The tables the shader reads: the near towers a light can pass behind, the signs and panels a glitch can strike,
 // the two roads, and how high the monorail's beam and the shore stand.
 const towerRows = []
 for (const b of near) {
   for (const k of b.blocks) {
-    if (k.top > 135 && !k.bottom) towerRows.push([Math.round(k.x), Math.round(k.x + k.w), Math.round(k.top)])
+    if (k.top > 135 && !k.bottom) towerRows.push([Math.round(k.x), Math.round(k.x + k.w), Math.round(k.top + LIFT), 0])
   }
 }
+// And what the small lights far off pass behind besides: the great towers, the tall one, the one with the column of
+// light and the lattice tower. The nearer lights fly before these.
+for (const [x, top, w] of megaTops) towerRows.push([Math.round(x - w / 2), Math.round(x + w / 2), Math.round(top + LIFT), 1])
+towerRows.push([LEAD.x, LEAD.x + LEAD.w, LEAD.top + LIFT, 1], [LEAD.x + 25, LEAD.x + LEAD.w - 25, LEAD.top + 60 + LIFT, 1])
+towerRows.push([SHAFT.x, SHAFT.x + SHAFT.w, SHAFT.top + 26 + LIFT, 1])
+for (const [half, h] of [[24, 74], [12, 254]]) towerRows.push([TOWER.x - half, TOWER.x + half, Math.round(H - TOWER.foot + h * METER + LIFT), 1])
+// What stands near one end of the city stands beside its other end once more.
+for (const [from, to, ...more] of [...towerRows]) {
+  if (from < VIEW.w + VIEW.x - W) towerRows.push([from + W, to + W, ...more])
+  if (to > W + VIEW.x) towerRows.push([from - W, to - W, ...more])
+}
+// Only what can hide something needs a row, for a loop in the shader runs 64 times at most: what stands in the picture
+// and higher than the lowest lane of the flying lights (LANES in hooks/scene.ts), or before the highway and its cars.
+const towersToldOf = towerRows.filter(
+  ([from, to, top]) =>
+    to > VIEW.x && from < VIEW.x + VIEW.w && (top > 186 || (to > HIGHWAY.to && from < BRIDGE.x - 232)),
+)
+if (towersToldOf.length > 64) throw new Error(`${towersToldOf.length} towers hide lights; the shader's loop runs 64 times at most.`)
 // The holograms are left out: a glitch stays a small patch.
 // What moves where the shader plays, and has to be told where the picture has it.
 // Screens whose picture runs or changes: the near panels, the holograms and the tall tower's upper panels, but only
@@ -1247,35 +1597,37 @@ const clear = o => {
 const screenRows = [...ads.list, ...holos, ...leadAds.list.filter(o => H - o.y - o.h > 300)]
   .filter(clear)
   .slice(0, 40)
-  .map(o => [Math.round(o.x), Math.round(H - o.y - o.h), Math.round(o.w), Math.round(o.h)])
+  .map(o => [Math.round(o.x), Math.round(H - o.y - o.h + LIFT), Math.round(o.w), Math.round(o.h)])
 // Search lights: on three of the great towers, one in each strip beside the text and one far right.
-const beamRows = [megaTops[1], megaTops[4], megaTops[6]].map(([x, top], i) => [x, top, i * 2.1])
+const beamRows = [megaTops[1], megaTops[4], megaTops[6]].map(([x, top], i) => [x, top + LIFT, i * 2.1])
 // Lamps that blink: on masts, landing decks, cranes, the tall tower and the bridge. Each: where, and its color
-// (0 pale, 1 yellow, 2 magenta).
-const tones3 = { pale: 0, yellow: 1, magenta: 2 }
-const blinkRows = [...beacons.filter(o => o.near), ...leadBeacons, ...pads, { x: BRIDGE.x, y: H - BRIDGE.top - 23, tone: 'yellow' }]
+// (0 pale, 1 yellow, 2 magenta, 3 red).
+const tones3 = { pale: 0, yellow: 1, magenta: 2, red: 3 }
+const blinkRows = [...towerLamps, ...beacons.filter(o => o.near), ...leadBeacons, ...pads, { x: BRIDGE.x, y: H - BRIDGE.top - 23, tone: 'yellow' }]
   .filter(o => o.y > 330)
-  .slice(0, 30)
-  .map(o => [Math.round(o.x), Math.round(H - o.y), tones3[o.tone] ?? 0])
+  .slice(0, 32)
+  .map(o => [Math.round(o.x), Math.round(H - o.y + LIFT), tones3[o.tone] ?? 0])
 // Roofs that steam: a handful of the nearer towers, spread across the picture.
 const ventRows = []
 for (const b of fore) {
   const at = b.x + b.w / 2
-  if (b.top > 120 && b.top < 250 && !b.gate && ventRows.every(row => Math.abs(row[0] - at) > 190)) ventRows.push([Math.round(at), Math.round(b.top)])
+  if (b.top > 120 && b.top < 250 && !b.gate && ventRows.every(row => Math.abs(row[0] - at) > 190)) ventRows.push([Math.round(at), Math.round(b.top + LIFT)])
 }
-const signRows = [...signs, ...ads.list].map(s => [Math.round(s.x), Math.round(H - s.y - s.h), Math.round(s.w), Math.round(s.h)])
+const signRows = [...signs, ...ads.list, PLATE].map(s => [Math.round(s.x), Math.round(H - s.y - s.h + LIFT), Math.round(s.w), Math.round(s.h)])
 const rows = list => list.map(row => `  [${row.join(', ')}],`).join('\n')
 const tables =
   `// <tables> written by tools/generate.mjs\n` +
-  `const TOWERS = table([\n${rows(towerRows)}\n])\nconst TOWER_COUNT = ${towerRows.length}\n` +
+  `const TOWERS = table([\n${rows(towersToldOf)}\n])\nconst TOWER_COUNT = ${towersToldOf.length}\n` +
   `const SIGNS = table([\n${rows(signRows)}\n])\nconst SIGN_COUNT = ${signRows.length}\n` +
   `const SCREENS = table([\n${rows(screenRows)}\n])\nconst SCREEN_COUNT = ${screenRows.length}\n` +
   `const BEAMS = table([\n${rows(beamRows)}\n])\nconst BEAM_COUNT = ${beamRows.length}\n` +
   `const BLINKS = table([\n${rows(blinkRows)}\n])\nconst BLINK_COUNT = ${blinkRows.length}\n` +
   `const VENTS = table([\n${rows(ventRows.slice(0, 7))}\n])\nconst VENT_COUNT = ${Math.min(ventRows.length, 7)}\n` +
-  `const ROADS = table([\n${rows(roads)}\n])\nconst ROAD_ENDS = table([\n${rows(roadEnds)}\n])\n` +
-  `const RAIL_SIDE = ${RAIL.side}\nconst RAIL_MID = ${RAIL.mid}\nconst RAIL_AT = ${RAIL.at}\nconst RAIL_FLAT = ${RAIL.flat}\nconst RAIL_RISE = ${RAIL.rise}\n` +
-  `const STATION = ${STATION}\nconst SHORE = ${H - SHORE}\n` +
+  `const ROADS = table([\n${rows(roads.map(([x, way, long, top]) => [x + way * VIEW.x, way, long - VIEW.x, top + LIFT]))}\n])\n` +
+  `const ROAD_ENDS = table([\n${rows(roadEnds.map(([on, top, down]) => [on, top && top + LIFT, down]))}\n])\n` +
+  `const RAIL_SIDE = ${RAIL.side + LIFT}\nconst RAIL_MID = ${RAIL.mid + LIFT}\nconst RAIL_AT = ${RAIL.at}\nconst RAIL_FLAT = ${RAIL.flat}\nconst RAIL_RISE = ${RAIL.rise}\n` +
+  `const STATION = ${STATION}\nconst SHORE = ${H - WATER}\nconst LIFT = ${LIFT}\n` +
+  `const TOWER_X = ${TOWER.x}\nconst TOWER_FOOT = ${H - TOWER.foot + LIFT}\nconst METER = ${METER.toFixed(4)}\n` +
   `// </tables>`
 
 if (!ARGS.includes('--no-write')) {
@@ -1299,6 +1651,6 @@ if (at !== -1 && ARGS[at + 1]) writeFileSync(ARGS[at + 1], svg)
 console.log(
   `svg ${svg.length} characters, ${svg.split('<').length - 1} tags; ${far.length + mid.length + fore.length + near.length} buildings; ` +
     `${signs.length} signs, ${ads.list.length}+${foreAds.list.length}+${backAds.list.length} panels, ${holos.length} holograms; ` +
-    `${towerRows.length} tower rows, ${signRows.length} glitch rows`,
+    `${towersToldOf.length} tower rows, ${signRows.length} glitch rows`,
 )
 if (ARGS.includes('--tables')) console.log(tables)

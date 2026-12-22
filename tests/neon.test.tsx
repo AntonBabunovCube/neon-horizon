@@ -121,3 +121,19 @@ test('/neon pulse asks the backdrop to be drawn again, and once more when the pu
 
   expect(seen.redraws).toBe(2)
 })
+
+test('the desktop draws the backdrop: the shader over the still picture', async ($, on) => {
+  engine(on)
+  await $.session.start(START)
+
+  // What the app refuses, a picture that is too long for one, it leaves out without a word: the window stays empty.
+  const backdrop = await $.ui.mount({
+    plugin: 'neon-horizon',
+    surface: 'desktop',
+    component: 'Backdrop',
+    props: { scene: 'neon-horizon', plugin: 'neon-horizon', glass: false },
+  })
+
+  expect(await backdrop.drawn()).toMatchObject({ type: 'Shader' })
+  expect(await backdrop.find({ type: 'Svg' })).toBeDefined()
+})
